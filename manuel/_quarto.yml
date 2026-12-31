@@ -1,0 +1,94 @@
+project:
+  type: book
+  output-dir: _book
+
+lang: fr
+
+book:
+  sidebar:
+    header: "[🖥️ Ouvrir l’application](https://shiny.dcstats.org/ROC/){.lien-app target=\"_blank\" style=\"display: inline-block; font-size: 1.05rem; font-weight: 600; line-height: 1.4; padding: .45rem .8rem; border-radius: .4rem; background: #0a58ca; color: #fff; text-decoration: none;\"}"
+  title: "Comprendre la courbe ROC"
+  subtitle: "Dépistage, seuils de décision et coût des erreurs"
+  author: "Daniel Coulombe, Ph.D."
+  date: today
+  date-format: "D MMMM YYYY"
+  cover-image: chapters/images/cover.png
+  cover-image-alt: "Couverture du manuel Comprendre la courbe ROC : courbe ROC, seuil de décision et données stylisées."
+  chapters:
+    - index.qmd
+    - part: "Les fondements"
+      chapters:
+        - chapters/01-depistage.qmd
+        - chapters/02-sensibilite-specificite.qmd
+        - chapters/03-valeurs-predictives.qmd
+    - part: "La courbe ROC"
+      chapters:
+        - chapters/04-courbe-roc.qmd
+        - chapters/05-auc.qmd
+        - chapters/06-incertitude.qmd
+    - part: "Au-delà de la ROC"
+      chapters:
+        - chapters/07-precision-rappel.qmd
+    - part: "Choisir un seuil"
+      chapters:
+        - chapters/08-regles-simples.qmd
+        - chapters/09-couts.qmd
+    - part: "Mise en pratique"
+      chapters:
+        - chapters/10-etudes-de-cas.qmd
+  appendices:
+    - chapters/annexe-a-notation.qmd
+    - chapters/annexe-b-solutionnaire.qmd
+    - glossaire.qmd
+    - references.qmd
+
+bibliography: references.bib
+
+number-sections: true
+language:
+  crossref-fig-title: "Figure"
+  crossref-tbl-title: "Tableau"
+  crossref-fig-prefix: "figure"
+  crossref-tbl-prefix: "tableau"
+  crossref-eq-prefix: "équation"
+  crossref-sec-prefix: "section"
+  crossref-ch-prefix: "chapitre"
+  crossref-apx-prefix: "annexe"
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    fig-cap-location: bottom
+    callout-appearance: default
+  pdf:
+    documentclass: scrreprt
+    papersize: letter
+    toc: true
+    lof: true
+    colorlinks: true
+    fig-pos: "H"
+    include-in-header:
+      text: |
+        \usepackage{eso-pic}
+    include-before-body: cover.tex
+  epub:
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    
+    
+execute:
+  echo: false
+  warning: false
+  message: false
+  cache: true
+  freeze: auto
+
+knitr:
+  opts_chunk:
+    collapse: true
+    fig.align: center
+    out.width: "90%"
+    dev: "ragg_png"

@@ -1,0 +1,145 @@
+# Solutionnaire {#sec-solutionnaire}
+
+Les valeurs ci-dessous ont été obtenues avec l'application, à partir de l'échantillon de départ (page rechargée, sans nouveau tirage). Sauf mention contraire, les réglages sont ceux par défaut : scénario *Excellent*, 1 000 personnes par groupe, prévalence de 10 %, ratio de coûts de 1. Les effectifs sont donnés pour 1 000 personnes dépistées.
+
+## Chapitre 1 : le problème du dépistage {.unnumbered}
+
+**Exercice 1.** Au seuil 0,30 : 97 VP, 3 FN, 356 FP, 544 VN. Au seuil 0,70 : 66 VP, 34 FN, 16 FP, 884 VN. En passant de 0,70 à 0,30, on récupère 31 malades, mais on ajoute 340 fausses alertes : environ 11 fausses alertes par malade récupéré. Le chevauchement fixe ce prix.
+
+**Exercice 2.**
+
+| | Test positif | Test négatif | Total |
+|:--|:--:|:--:|:--:|
+| Malades | 170 (VP) | 30 (FN) | 200 |
+| Non-malades | 30 (FP) | 170 (VN) | 200 |
+
+**Exercice 3.** Les deux histogrammes ont la même forme : les malades et les non-malades se répartissent de la même façon le long de l'axe des scores. Déplacer le seuil fait basculer, en proportion, autant de malades que de non-malades. Réduire les faux positifs augmente donc les faux négatifs dans la même proportion, et aucun seuil n'apporte d'information sur le statut réel.
+
+**Exercice 4.** Le faux négatif est le plus grave. Un faux positif sera détecté par le test de confirmation et n'aura qu'un coût limité (une attente, de l'anxiété, un second prélèvement). Un faux négatif repart sans diagnostic : la personne n'est pas traitée et peut transmettre l'infection. Le dispositif en deux temps est d'ailleurs conçu pour que le premier test privilégie la détection.
+
+**Exercice 5.** Il confond la composition de l'échantillon d'étude, construit à 50 % de malades, avec la prévalence de la population. La proportion de malades parmi les positifs dépend de la prévalence réelle : si la maladie est rare, elle sera bien inférieure à ce que suggère l'étude (@sec-valeurs-predictives).
+
+## Chapitre 2 : sensibilité et spécificité {.unnumbered}
+
+**Exercice 1.** $\text{Se} = 170/200 = 85\ \%$ ; $\text{Sp} = 170/200 = 85\ \%$ ; taux de faux positifs $= 30/200 = 15\ \%$.
+
+**Exercice 2.** Le seuil le plus élevé qui conserve au moins 95 % de sensibilité est 0,37 ; la spécificité y vaut 72,3 %. Exiger 5 points de sensibilité de plus qu'au seuil 0,47 (90 %) coûte environ 14 points de spécificité.
+
+**Exercice 3.** Scénario *Moyen* : au seuil 0,30, sensibilité de 83,5 % et spécificité de 60,9 % ; au seuil 0,70, sensibilité de 19,7 % et spécificité de 98,2 %. Les spécificités sont presque identiques à celles du scénario *Excellent*, car dans l'application, seule la distribution des malades change d'un scénario à l'autre. En revanche, la sensibilité est bien plus faible à chaque seuil. Pour garder une sensibilité de 90 %, il faut descendre au seuil 0,24, où la spécificité n'est plus que de 47,3 %, contre 86,0 % dans le scénario *Excellent*.
+
+**Exercice 4.** Relever le seuil ne peut que retirer des personnes de l'ensemble des positifs, jamais en ajouter. Le nombre de malades détectés ne peut donc que diminuer ou rester stable (sensibilité décroissante), et le nombre de non-malades correctement déclarés négatifs ne peut qu'augmenter ou rester stable (spécificité croissante).
+
+**Exercice 5.** La courbe orange descend le plus vite tout à droite, entre 0,85 et 1 environ. Dans l'histogramme, c'est là que les barres des malades sont les plus hautes : dans le scénario *Excellent*, les scores des malades se concentrent près de 1.
+
+## Chapitre 3 : valeurs prédictives {.unnumbered}
+
+**Exercice 1.** Sur 10 000 personnes : 200 malades, dont 180 VP et 20 FN ; 9 800 non-malades, dont 490 FP et 9 310 VN. $\text{VPP} = 180/670 \approx 26{,}9\ \%$ ; $\text{VPN} = 9\,310/9\,330 \approx 99{,}8\ \%$.
+
+**Exercice 2.** À 11 % de prévalence, la VPP vaut 49,9 % ; à 12 %, elle atteint 52,3 %. La plus petite prévalence entière qui donne une VPP d'au moins 50 % est donc 12 %.
+
+**Exercice 3.** Au seuil 0,52, la sensibilité passe de 88,5 % à 87,2 %, et l'on manque 13 malades au lieu de 11. En échange, les faux positifs passent de 99 à 85, et la VPP de 47,2 % à 50,8 %. Deux malades manqués de plus contre 14 fausses alertes de moins.
+
+**Exercice 4.** $\text{VPP} = \dfrac{0{,}01 \times 0{,}885}{0{,}01 \times 0{,}885 + 0{,}99 \times 0{,}110} = \dfrac{0{,}00885}{0{,}11775} \approx 0{,}075$, soit 7,5 %.
+
+**Exercice 5.** Il a raison si l'on parle des résultats positifs : quand la maladie est rare, plus de la moitié d'entre eux peuvent être de fausses alertes. Il a tort si l'on parle des personnes dépistées : la plupart reçoivent un résultat négatif correct. Avec les réglages de départ, 890 personnes sur 1 000 sont correctement classées (89 VP et 801 VN). La phrase confond le taux d'erreur parmi les positifs et le taux d'erreur global.
+
+## Chapitre 4 : la courbe ROC {.unnumbered}
+
+**Exercice 1.** Taux de faux positifs $= 30/200 = 0{,}15$ et sensibilité $= 170/200 = 0{,}85$ : le point ROC est (0,15 ; 0,85).
+
+**Exercice 2.** Au seuil 0,30, le point est (0,395 ; 0,972), sur le plateau ; au seuil 0,70, il est (0,018 ; 0,658), dans la montée initiale.
+
+**Exercice 3.** Avec 25 % de faux positifs, la sensibilité atteint 71 % dans le scénario *Moyen*, contre 95 % dans le scénario *Excellent*.
+
+**Exercice 4.** Avec 50 personnes par groupe, la courbe progresse par marches de 2 points et sa forme change sensiblement d'un tirage à l'autre : le coude se déplace, et l'AUC varie de plusieurs centièmes. La forme générale reste reconnaissable, mais les détails ne sont plus fiables.
+
+**Exercice 5.** Une courbe sous la diagonale signale un test qui classe à l'envers : les malades ont plutôt des scores plus bas que les non-malades. En inversant la règle de décision (positif si le score est inférieur au seuil), on obtient une courbe symétrique, au-dessus de la diagonale, d'AUC égale à $1 - \text{AUC}$.
+
+## Chapitre 5 : l'aire sous la courbe {.unnumbered}
+
+**Exercice 1.** *Aucun (hasard)* : 0,508, discrimination nulle. *Faible* : 0,672, sous le seuil de l'acceptable. *Moyen* : 0,805, excellente. *Excellent* : 0,955, exceptionnelle.
+
+**Exercice 2.** Il y a $4 \times 3 = 12$ paires. Malade 0,8 : 3 paires correctes. Malade 0,6 : 2 correctes (contre 0,5 et 0,1). Malade 0,5 : 1 correcte (contre 0,1) et un ex aequo (contre 0,5), qui compte pour moitié, soit 1,5. Malade 0,2 : 1 correcte (contre 0,1). Total : $3 + 2 + 1{,}5 + 1 = 7{,}5$, d'où $\text{AUC} = 7{,}5/12 = 0{,}625$.
+
+**Exercice 3.** L'AUC ne change pas. Elle ne dépend que des scores des malades et des non-malades de l'échantillon ; le seuil, la prévalence et les coûts n'interviennent que dans la décision.
+
+**Exercice 4.** Comme test de confirmation, le test A : avec peu de faux positifs, il détecte bien plus de malades que B, et c'est cette zone qui compte quand les fausses alertes doivent rester rares. Comme premier filtre, où l'on accepte beaucoup de faux positifs pour une sensibilité élevée, le test B peut être préférable, puisqu'il dépasse A au-delà d'environ 28 % de faux positifs. Le choix dépend de la zone de fonctionnement visée, et non de l'AUC, identique pour les deux.
+
+**Exercice 5.** En inversant la règle, chaque paire mal ordonnée devient bien ordonnée : l'AUC devient $1 - 0{,}30 = 0{,}70$.
+
+## Chapitre 6 : l'incertitude {.unnumbered}
+
+**Exercice 1.** Largeurs : 0,179 (50 par groupe), 0,085 (200), 0,037 (1 000), 0,027 (2 000). De 50 à 200, la largeur est divisée par 2,1, conformément à la règle en $1/\sqrt{n}$. De 1 000 à 2 000, elle est divisée par 1,37, proche de $\sqrt{2} \approx 1{,}41$.
+
+**Exercice 2.** En quadruplant l'échantillon, on prévoit une largeur divisée par deux, soit environ 0,043. L'application donne 0,042 (IC [0,777 ; 0,819], AUC = 0,800).
+
+**Exercice 3.** Oui. Sur neuf tirages successifs, les AUC ont varié de 0,363 à 0,629. Le tirage à 0,629 a donné un intervalle [0,514 ; 0,738], qui **exclut** 0,5 ; un autre tirage, à 0,363, a donné [0,257 ; 0,476], qui l'exclut aussi, de l'autre côté. Avec un intervalle à 95 %, on s'attend à ce qu'environ un tirage sur vingt exclue 0,5 par le seul hasard : ce sont des « faux positifs » statistiques. D'où l'importance de reproduire un résultat obtenu sur un petit échantillon.
+
+**Exercice 4.** Sur six tirages, le seuil de Youden a pris les valeurs 0,34, 0,43, 0,43, 0,45, 0,30 et 0,35 : il varie de 0,30 à 0,45. Avec 50 personnes par groupe, le seuil « optimal » est très instable, et le présenter avec deux décimales donnerait une fausse impression de précision.
+
+**Exercice 5.** Une nouvelle étude construite de la même façon aurait le même nombre de malades et de non-malades. Rééchantillonner chaque groupe séparément reproduit cette structure. Rééchantillonner l'ensemble d'un bloc ferait varier en plus la répartition entre les groupes, une source de variabilité qui n'existe pas dans le plan d'étude.
+
+## Chapitre 7 : la courbe précision-rappel {.unnumbered}
+
+**Exercice 1.** À 10 % de prévalence, la précision passe sous 50 % au-delà d'un rappel d'environ 87 %. À 40 %, elle reste au-dessus de 50 % presque jusqu'au bout, jusqu'à un rappel de 99,6 %. Avec plus de malades dans la population, chaque malade récupéré s'accompagne de moins de fausses alertes en proportion.
+
+**Exercice 2.** À 5 % : $\dfrac{0{,}05 \times 0{,}6}{0{,}05 \times 0{,}6 + 0{,}95 \times 0{,}01} = \dfrac{0{,}030}{0{,}0395} \approx 76\ \%$. À 0,5 % : $\dfrac{0{,}003}{0{,}003 + 0{,}00995} \approx 23\ \%$. Une spécificité de 99 % ne suffit plus quand la maladie devient très rare.
+
+**Exercice 3.** Au rappel de 90 % (seuil 0,47), la précision vaut environ 25 % à 5 % de prévalence, 42 % à 10 %, 62 % à 20 % et 81 % à 40 %.
+
+**Exercice 4.** Les courbes deviennent des lignes à peu près horizontales, chacune à la hauteur de sa prévalence, avec des fluctuations au début, où il y a peu de positifs. Un test sans pouvoir discriminant ne modifie pas la proportion de malades : parmi ses positifs, on retrouve la prévalence de la population.
+
+**Exercice 5.** Présenter les deux, mais mettre l'accent sur la courbe précision-rappel. À 2 % de prévalence, la ROC peut paraître excellente alors que la majorité des positifs seront de fausses alertes. Or les décideurs auront à gérer ces positifs : examens de confirmation, rappels, ressources. La courbe précision-rappel, avec sa ligne de base à 2 %, montre directement ce que vaudra un résultat positif.
+
+## Chapitre 8 : les règles simples {.unnumbered}
+
+**Exercice 1.** Youden (0,55) : sensibilité de 85,6 %, spécificité de 92,5 %, VPP de 55,9 %. Sensibilité $\geq$ 90 % (0,47) : 90,0 %, 86,0 %, VPP de 41,7 %. Spécificité $\geq$ 90 % (0,52) : 87,2 %, 90,6 %, VPP de 50,8 %.
+
+**Exercice 2.** $J_A = 0{,}95 + 0{,}60 - 1 = 0{,}55$ ; $J_B = 0{,}85 + 0{,}80 - 1 = 0{,}65$ ; $J_C = 0{,}70 + 0{,}93 - 1 = 0{,}63$. La règle de Youden retiendrait B.
+
+**Exercice 3.** Dans le scénario *Moyen*, la règle retient le seuil 0,24 (sensibilité de 90,3 %, spécificité de 47,3 %) : 474 faux positifs pour 1 000 personnes, et une VPP de 16 %. Dans le scénario *Excellent*, la même règle retient 0,47, avec 126 faux positifs. Garantir la même sensibilité avec un test moins discriminant coûte près de quatre fois plus de fausses alertes.
+
+**Exercice 4.** Dans le scénario *Moyen*, les courbes se croisent au seuil 0,38 (sensibilité et spécificité d'environ 73 %), et le seuil de Youden est 0,36. Les deux sont proches, mais distincts. Autour de 0,36, les barres de l'histogramme au-dessus et au-dessous de l'axe ont des hauteurs semblables.
+
+**Exercice 5.** La règle n'est neutre qu'en apparence. Elle traite un point de sensibilité et un point de spécificité comme équivalents, ce qui revient à supposer $p \times C_{FN} = (1-p) \times C_{FP}$ (@sec-youden-cas-particulier). À 10 % de prévalence, cela signifie qu'un faux négatif coûterait neuf fois plus qu'un faux positif. C'est un jugement de valeur implicite, qui de plus change avec la prévalence.
+
+## Chapitre 9 : les coûts {.unnumbered}
+
+**Exercice 1.** Au seuil 0,50 : faux positifs attendus $= 900 \times 0{,}110 = 99$ ; faux négatifs attendus $= 100 \times 0{,}115 = 11{,}5$. Avec $R = 1$ : $99 + 11{,}5 = 110{,}5$ unités, que l'application arrondit à 111. Avec $R = 10$ : $99 + 115 = 214$ unités.
+
+**Exercice 2.** $m = (0{,}7/0{,}3) \times (1/10) \approx 0{,}23$. La droite est presque horizontale : son point d'appui se situe dans le plateau de la courbe ROC, à un seuil bas, qui détecte presque tous les malades. C'est la situation du cas 1 du chapitre 10.
+
+**Exercice 3.**
+
+| $R$ | Seuil | FN | FP | Coût |
+|:--:|:--:|:--:|:--:|:--:|
+| 1 | 0,73 | 39 | 7 | 46 |
+| 5 | 0,56 | 15 | 63 | 140 |
+| 10 | 0,55 | 14 | 68 | 212 |
+| 20 | 0,43 | 7 | 164 | 300 |
+
+**Exercice 4.** La règle du coût minimal coïncide avec celle de Youden quand $m = 1$, soit $R = (1-p)/p = 0{,}8/0{,}2 = 4$. Avec une prévalence de 20 % et un ratio de 4, l'application retient bien le seuil 0,55, le seuil de Youden.
+
+**Exercice 5.** Avec $R = 5$, le seuil optimal est 0,49 et la zone presque optimale va de 0,41 à 0,55. Avec $R = 1$, le seuil optimal est 0,76 et la zone va de 0,72 à 0,79. La zone est deux fois plus étroite avec $R = 1$ : c'est dans ce cas que le choix précis du seuil importe le plus.
+
+**Exercice 6.** L'application permet de comparer les deux options. Dans le scénario *Excellent* à 10 % de prévalence, $R = 5$ donne le seuil 0,56 (zone de 0,53 à 0,59) et $R = 20$ le seuil 0,43 (zone de 0,41 à 0,45). Les deux zones ne se chevauchent pas : le désaccord a donc des conséquences pratiques, et le comité doit le trancher. Si les zones s'étaient chevauchées, un seuil commun aurait pu satisfaire les deux camps.
+
+## Chapitre 10 : études de cas {.unnumbered}
+
+**Exercice 1.** Avec une prévalence de 15 % et un ratio de 10, la pente passe à $m = (0{,}85/0{,}15)/10 \approx 0{,}57$, plus de deux fois la pente du cas 1. Pourtant, le seuil optimal reste 0,43. La ROC empirique est faite de segments, et un même point d'appui peut rester optimal pour toute une plage de pentes. Les conséquences changent néanmoins beaucoup : la VPP tombe à 47,5 %, avec 155 faux positifs et 10 faux négatifs pour 1 000 personnes.
+
+**Exercice 2.** Il faut un ratio d'au moins 8,75. À ce ratio, le seuil optimal descend à 0,49 et la sensibilité atteint 52,8 %. Entre 6 et 8,5, le seuil optimal est 0,53, avec une sensibilité de 45,9 %.
+
+**Exercice 3.** Sans dépistage, les 50 diabétiques sont manqués : $50 \times 3 = 150$ unités. Au seuil 0,73 : 42 faux négatifs, soit $42 \times 3 = 126$ unités, et 6 faux positifs, soit 6 unités ; au total, 132 unités.
+
+**Exercice 4.** Avec le scénario *Excellent*, le seuil de coût minimal est 0,72, la sensibilité atteint 62,8 % et la VPP 76,8 %. Le coût tombe à 65 unités, contre 150 sans dépistage : le gain atteint 57 %, contre 12 % avec le test moyen. Le dépistage devient nettement utile. Dans une population à faible prévalence, la valeur d'un programme dépend beaucoup du pouvoir discriminant du test.
+
+**Exercice 5.** Une réponse possible : « Les 149 patients non confirmés ne sont pas abandonnés : ils restent suivis et seront réexaminés. Le seuil retenu évite de traiter à tort des personnes saines, ce qui est la priorité avant un traitement lourd. Ce choix cesserait d'être acceptable si les patients non confirmés étaient renvoyés sans suivi, ou si la maladie progressait trop vite pour attendre un nouvel examen. Il faudrait alors augmenter le coût attribué aux faux négatifs et refaire l'analyse. »
+
+**Exercice 6.** Il n'y a pas de réponse unique. Une bonne recommandation précise la population visée et la prévalence retenue, le scénario de pouvoir discriminant et l'incertitude sur l'AUC, le ratio de coûts et sa justification, le seuil retenu et la zone presque optimale, les effectifs attendus et les valeurs prédictives, et la robustesse de la décision quand le ratio et la prévalence varient.
+
+**Exercice 7.** Avec $R = 4$, un faux négatif est jugé plus grave qu'un faux positif : le seuil de coût minimal est donc plus bas et l'intervention de soutien est proposée à davantage de personnes. Avec $R = 0{,}5$, la fausse alerte est deux fois plus coûteuse que le cas non repéré : le seuil remonte et l'on évite davantage d'interventions inutiles, au prix de cas à risque non repérés. Le score est identique dans les deux situations; c'est l'action qui suit qui change le compromis. Une mesure restrictive exige une prudence supplémentaire, une validation d'équité et une décision humaine; elle ne peut pas être traitée comme une simple offre de soutien.
+
+**Exercice 8.** Avec le ratio de départ, $R = 10$, le seuil de coût minimal est 0,49 : la VPP vaut 18,8 % et l'on compte 114 faux positifs pour 1 000 clients, pour 26 acheteurs rejoints sur 50. Avec $R = 3$, on retrouve les chiffres du cas 2 : seuil 0,73, VPP de 57,6 %, 6 faux positifs, mais seulement 8 acheteurs rejoints. Avec $R = 1$, une occasion manquée ne vaut plus que le coût d'un contact inutile : le seuil monte à 0,76, la VPP atteint 70,0 % et il ne reste que 3 faux positifs, mais la campagne ne rejoint plus que 7 acheteurs sur 50. Plus le ratio baisse, plus la liste de contacts raccourcit et devient fiable, au prix d'acheteurs potentiels qui ne reçoivent pas l'offre.
+
+**Exercice 9.** Deux raisons au moins s'imposent. Premièrement, l'AUC ne dit rien sur la calibration du score, la prévalence dans la population visée ni le seuil qui est acceptable. Deuxièmement, une performance globale élevée peut masquer des écarts importants entre groupes et reproduire des inégalités présentes dans les données. Pour soutenir une décision humaine, le score peut guider la recherche d'information additionnelle ou l'offre de ressources; pour exclure automatiquement, il ferait porter toute l'erreur sur le candidat sans permettre l'examen du contexte, des données manquantes ou des biais du modèle.

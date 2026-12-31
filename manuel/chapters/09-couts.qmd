@@ -1,0 +1,263 @@
+# Choisir un seuil selon les coûts {#sec-couts}
+
+```{r}
+#| label: setup-ch09
+#| include: false
+#| cache: false
+source("../_common.R")
+ech <- simuler()
+tx <- taux(ech)
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez en mesure de :
+
+- exprimer le coût attendu des erreurs pour 1 000 personnes, en fonction du seuil, de la prévalence et du ratio de coûts ;
+- lire la courbe de coût de l'onglet *Sensibilité et spécificité* et y repérer le seuil de coût minimal et la zone presque optimale ;
+- expliquer ce qu'est une droite d'iso-coût et pourquoi le seuil optimal est son point d'appui sur la courbe ROC ;
+- prévoir comment le seuil optimal se déplace quand la prévalence ou le ratio de coûts change ;
+- montrer que la règle de Youden est un cas particulier du raisonnement par les coûts.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Choisir un seuil, c'est arbitrer entre deux erreurs dont les conséquences diffèrent. En attribuant un coût relatif à chacune, on peut calculer le coût attendu de chaque seuil et retenir celui qui le minimise. Ce seuil se voit de deux façons : comme le creux de la courbe de coût, et comme le point d'appui de la plus haute droite d'iso-coût sur la ROC — rigoureusement, sur son enveloppe convexe — dont la pente vaut $[(1-p)/p] \times (C_{FP}/C_{FN})$. Le seuil optimal dépend donc de la prévalence et des coûts, que les règles simples ignorent.
+:::
+
+## Donner un prix aux erreurs {#sec-prix-erreurs}
+
+Un faux négatif et un faux positif n'ont pas les mêmes conséquences. Manquer un cas de paludisme grave peut coûter une vie ; inquiéter à tort une personne saine lui coûte un second examen et quelques jours d'anxiété. Pour raisonner sur ces conséquences, on leur attribue un coût : $C_{FN}$ pour un faux négatif, $C_{FP}$ pour un faux positif.
+
+Ces coûts n'ont pas besoin d'être exprimés en argent, ni d'être connus exactement. Seul compte leur **rapport**, que règle le curseur *Ratio de coûts : FN / FP* :
+
+$$
+R = \frac{C_{FN}}{C_{FP}}.
+$$
+
+À $R = 1$, les deux erreurs coûtent autant. À $R = 5$, manquer un malade est jugé aussi grave que cinq fausses alertes. À $R = 0{,}25$, c'est la fausse alerte qui est quatre fois plus grave. Fixer ce rapport oblige à expliciter un jugement que les règles simples laissent dans l'ombre.
+
+## Le coût attendu {#sec-cout-attendu}
+
+Pour 1 000 personnes dépistées, le nombre attendu de faux positifs est $1\,000\,(1-p)(1-\text{Sp})$, et celui de faux négatifs est $1\,000\,p\,(1-\text{Se})$. Le **coût attendu** des erreurs est donc :
+
+$$
+\text{Coût} = 1\,000 \left[ (1-p)(1-\text{Sp})\, C_{FP} + p\,(1-\text{Se})\, C_{FN} \right].
+$$ {#eq-cout}
+
+L'application l'exprime en **unités de $C_{FP}$** : une unité est le coût d'un faux positif, et un faux négatif vaut $R$ unités. Avec les réglages de départ (seuil 0,50, prévalence de 10 %, $R = 1$), on attend 99 faux positifs et 11,5 faux négatifs, soit un coût de $99 + 11{,}5 = 110{,}5$ unités. L'application l'arrondit à 111.
+
+## La courbe de coût {#sec-courbe-cout}
+
+Le panneau du bas de l'onglet *Sensibilité et spécificité* trace ce coût pour tous les seuils. Ses deux extrémités se lisent sans calcul :
+
+- au **seuil 0**, tout le monde est positif : les 900 non-malades deviennent des faux positifs, soit 900 unités ;
+- au **seuil 1**, personne n'est positif : les 100 malades sont manqués, soit $100 \times R$ unités.
+
+Entre les deux, la courbe dessine généralement un **creux** : c'est le **seuil de coût minimal**, marqué d'un losange noir et d'une ligne verticale en tirets. Avec les réglages de départ, il se situe à 0,73, pour un coût de 46 unités. En comparaison, le seuil 0,50 coûte 110,5 unités, soit 139 % de plus que le minimum.
+
+Pourquoi un creux ? Parce que la courbe de coût additionne deux coûts qui varient en sens contraires (@fig-cout-somme). Quand le seuil monte, les faux positifs disparaissent : leur coût baisse. Mais les faux négatifs s'accumulent : leur coût monte. Le creux se trouve là où la baisse de l'un cesse de compenser la hausse de l'autre.
+
+```{r}
+#| label: fig-cout-somme
+#| fig-cap: "La courbe de coût est la somme de deux courbes (scénario *Excellent*, prévalence de 10 %, $R = 5$). En bleu, le coût des faux positifs, qui baisse quand le seuil monte. En orange, le coût des faux négatifs, qui monte. En noir, leur somme : elle descend tant que la baisse bleue l'emporte, puis remonte. Le losange marque son minimum."
+#| fig-alt: "Trois courbes selon le seuil, de 0 à 1. La courbe bleue du coût des faux positifs part de 900 au seuil 0 et descend vers 0. La courbe orange du coût des faux négatifs part de 0 et monte jusqu'à 500 au seuil 1. La courbe noire, leur somme, part de 900, descend jusqu'à un minimum d'environ 140 vers le seuil 0,56, puis remonte vers 500."
+#| fig-height: 4
+p0 <- 0.10; R0 <- 5
+parts <- tx %>% mutate(fp = 1000 * (1 - p0) * fpr, fn = 1000 * p0 * R0 * (1 - se), total = fp + fn)
+mini <- parts %>% arrange(total, desc(seuil)) %>% slice(1)
+long <- parts %>% select(seuil, `Coût des faux positifs` = fp, `Coût des faux négatifs` = fn,
+                         `Coût total` = total) %>%
+  pivot_longer(-seuil, names_to = "partie", values_to = "cout") %>%
+  mutate(partie = factor(partie, levels = c("Coût des faux positifs", "Coût des faux négatifs", "Coût total")))
+ggplot(long, aes(seuil, cout, colour = partie, linewidth = partie)) +
+  geom_step(direction = "hv") +
+  annotate("point", x = mini$seuil, y = mini$total, shape = 23, size = 3.5, fill = "black", colour = "white") +
+  annotate("label", x = mini$seuil, y = mini$total + 260, size = 3.3, label.size = 0, fill = "white",
+           label = paste0("minimum : seuil ", fr(mini$seuil), "\n", fr(mini$total, 0), " unités")) +
+  scale_colour_manual(values = c(pal$sp, pal$se, "black"), name = NULL) +
+  scale_linewidth_manual(values = c(0.8, 0.8, 1.3), name = NULL) +
+  scale_x_continuous(labels = axe_virgule) +
+  scale_y_continuous(labels = function(b) fr(b, 0)) +
+  labs(x = "Seuil de décision", y = "Coût pour 1 000 personnes\n(1 unité = 1 faux positif)")
+```
+
+La **zone grisée** réunit les seuils dont le coût dépasse le minimum d'au plus 5 %. Avec les réglages de départ, elle s'étend de 0,71 à 0,76 : elle est étroite, et le choix précis du seuil compte. Dans d'autres situations, la zone est large. La @fig-sesp-cout-r5 montre le scénario *Moyen* avec $R = 5$ : le creux, au seuil 0,49, est très évasé, et tout seuil entre 0,41 et 0,55 coûte au plus 5 % de plus que le minimum. Dans une telle zone, d'autres considérations peuvent trancher, comme la simplicité du seuil ou sa cohérence avec une pratique existante.
+
+![L'onglet *Sensibilité et spécificité* dans le scénario *Moyen*, prévalence de 10 %, $R = 5$, règle *Coût minimal*. La courbe de coût, en bas, a un creux évasé ; la zone grisée s'étend de 0,41 à 0,55.](images/fig-sesp-cout-r5.png){#fig-sesp-cout-r5 fig-alt="Onglet Sensibilité et spécificité, scénario Moyen. Le trait vertical du seuil choisi est à 0,49, avec une sensibilité de 52,8 % et une spécificité de 88,0 %. Dans le panneau du bas, la courbe de coût a un creux large et plat ; la zone grisée couvre les seuils de 0,41 à 0,55 et le losange est à 0,49."}
+
+La section *Le coût attendu selon le seuil* de l'interprétation commente ces éléments pour les réglages affichés. La règle *Coût minimal* de la barre latérale place directement le seuil au creux de la courbe.
+
+## La droite d'iso-coût {#sec-iso-cout}
+
+Le même seuil optimal peut se lire sur la courbe ROC. Repartons de l'@eq-cout, en notant $\text{FPR} = 1 - \text{Sp}$ le taux de faux positifs. Tous les points du plan ROC qui ont le même coût $K$ vérifient :
+
+$$
+\text{Se} = \underbrace{1 - \frac{K}{1\,000\, p\, C_{FN}}}_{\text{ordonnée à l'origine}} + \; m \cdot \text{FPR},
+\qquad \text{avec} \quad m = \frac{1-p}{p} \times \frac{C_{FP}}{C_{FN}}.
+$$ {#eq-iso-cout}
+
+Pour un coût $K$ donné, c'est l'équation d'une droite de pente $m$ : une **droite d'iso-coût** (« de même coût »). En faisant varier $K$, on obtient une famille de droites parallèles, toutes de pente $m$. L'ordonnée à l'origine diminue quand $K$ augmente : **plus une droite est haute, plus le coût qu'elle représente est faible**.
+
+La @fig-isocout-famille montre trois droites de cette famille. On peut imaginer qu'on fait monter une règle parallèlement à elle-même : tant qu'elle coupe la courbe ROC, il existe un seuil moins coûteux plus haut ; au moment où elle ne fait plus que la toucher, on a trouvé le meilleur seuil.
+
+```{r}
+#| label: fig-isocout-famille
+#| fig-cap: "Trois droites d'iso-coût de même pente ($m = 1{,}8$ : prévalence de 10 %, $R = 5$), sur la courbe ROC théorique du scénario *Excellent*. La droite du bas coupe la courbe : les points situés au-dessus d'elle coûtent moins cher, on peut donc faire mieux. La droite du milieu touche la courbe en un seul point : c'est le seuil de coût minimal. La droite du haut ne rencontre jamais la courbe : aucun seuil n'atteint un coût aussi bas."
+#| fig-alt: "Courbe ROC lisse et trois droites parallèles inclinées, distinguées par leur couleur dans la légende. La droite orange traverse la courbe en deux points : coût plus élevé, on peut monter. La droite noire touche la courbe en un seul point, marqué d'un losange noir : coût minimal. La droite bleu pâle passe au-dessus de la courbe sans la toucher : coût impossible à atteindre."
+#| fig-width: 5.8
+#| fig-height: 5.3
+#| out-width: 72%
+m <- (0.9 / 0.1) / 5
+u <- seq(0.0005, 0.9995, length.out = 1500)
+lisse <- tibble(fpr = 1 - pbeta(u, 1.5, 4), se = 1 - u^3)
+t_opt <- uniroot(function(s) 3 * s^2 / dbeta(s, 1.5, 4) - m, c(0.2, 0.95))$root
+p_opt <- tibble(fpr = 1 - pbeta(t_opt, 1.5, 4), se = 1 - t_opt^3)
+b_opt <- p_opt$se - m * p_opt$fpr
+droites <- tibble(b = c(b_opt - 0.25, b_opt, b_opt + 0.14),
+                  type = factor(c("Coupe la courbe : coût plus élevé, on peut monter",
+                                  "Touche la courbe : coût minimal (droite d'appui)",
+                                  "Passe au-dessus : coût impossible à atteindre"),
+                                levels = c("Passe au-dessus : coût impossible à atteindre",
+                                           "Touche la courbe : coût minimal (droite d'appui)",
+                                           "Coupe la courbe : coût plus élevé, on peut monter")))
+ggplot(lisse, aes(fpr, se)) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dotted", colour = "grey60") +
+  geom_abline(data = droites, aes(intercept = b, slope = m, colour = type),
+              linetype = "longdash", linewidth = 0.9) +
+  geom_line(linewidth = 1.1) +
+  geom_point(data = p_opt, shape = 23, size = 4, fill = "black", colour = "white") +
+  scale_colour_manual(values = c("#9DC8E6", "black", pal$se), name = NULL) +
+  guides(colour = guide_legend(ncol = 1)) +
+  theme(legend.position = c(0.98, 0.04), legend.justification = c(1, 0),
+        legend.background = element_rect(fill = "white", colour = "grey80"),
+        legend.key.width = grid::unit(28, "pt"), legend.text = element_text(size = 9)) +
+  coord_equal(xlim = c(0, 1), ylim = c(0, 1.05)) +
+  scale_x_continuous(labels = axe_virgule) + scale_y_continuous(labels = axe_virgule, breaks = seq(0, 1, 0.25)) +
+  labs(x = "Taux de faux positifs (1 − Sp)", y = "Sensibilité")
+```
+
+Le meilleur seuil est donc celui dont le point ROC atteint la droite d'iso-coût la plus haute possible. Pour une courbe lisse, on parlerait de **tangence**. Pour la ROC empirique en marches, il est plus exact de parler de **droite d'appui** : elle soutient la courbe, ou rigoureusement son enveloppe convexe, au meilleur point [@metz1978; @zweig1993]. Cochez la case *Afficher la droite d'iso-coût et le seuil de coût minimal* de l'onglet *Courbe ROC* (@fig-roc-isocout-r1).
+
+![La droite d'iso-coût (tirets) et le seuil de coût minimal (losange noir), réglages de départ : prévalence de 10 %, $R = 1$, pente $m = 9$. Le point orange reste au seuil choisi, 0,50.](images/fig-roc-isocout-r1.png){#fig-roc-isocout-r1 fig-alt="Courbe ROC du scénario Excellent avec une droite tiretée très raide qui touche la courbe en bas à gauche, au losange noir du seuil 0,73. Le point orange du seuil 0,50 est plus haut sur la courbe. La légende indique : seuil de coût minimal (0,73), droite d'iso-coût, pente 9,00."}
+
+Avec une prévalence de 10 % et des coûts égaux, la pente vaut $m = (0{,}9/0{,}1) \times 1 = 9$ : la droite est très raide. Elle s'appuie sur la courbe au seuil 0,73, dans la montée initiale, avec une sensibilité de 61 % pour moins de 1 % de faux positifs. Aucun autre point de la courbe ne passe au-dessus de cette droite. La légende sous le graphique rappelle le seuil de coût minimal et la pente.
+
+## Pourquoi cette pente ? {#sec-pourquoi-pente}
+
+La pente $m$ a une interprétation très concrète. Avançons un peu le long de la courbe ROC vers la droite, en abaissant légèrement le seuil. Le taux de faux positifs augmente de $\Delta\text{FPR}$, ce qui ajoute $(1-p)\,\Delta\text{FPR}$ faux positifs par personne dépistée, chacun coûtant $C_{FP}$. La sensibilité augmente de $\Delta\text{Se}$, ce qui récupère $p\,\Delta\text{Se}$ malades par personne, chacun épargnant $C_{FN}$. Le pas est rentable si l'économie dépasse la dépense :
+
+$$
+p\,\Delta\text{Se}\; C_{FN} > (1-p)\,\Delta\text{FPR}\; C_{FP}
+\quad \Longleftrightarrow \quad
+\frac{\Delta\text{Se}}{\Delta\text{FPR}} > m.
+$$
+
+Autrement dit, **abaisser le seuil vaut la peine tant que la courbe ROC monte plus vite que la pente $m$**. Sur une courbe lisse, on s'arrête là où sa pente devient égale à $m$; sur une courbe empirique, on retient le point de la grille qui minimise directement le coût. La section *Choisir un seuil selon les coûts* de l'onglet *Courbe ROC* reprend ce raisonnement avec les valeurs affichées (@fig-roc-choix-section).
+
+![La section *Choisir un seuil selon les coûts* de l'onglet *Courbe ROC*, réglages de départ. Elle calcule la pente, situe le losange et compare le coût du seuil actuel à celui du seuil optimal.](images/fig-roc-choix-section.png){#fig-roc-choix-section fig-alt="Panneau d'interprétation, section Choisir un seuil selon les coûts ouverte. Il donne la formule de la pente, puis : p = 10 % et les deux erreurs coûtent autant ; le premier facteur vaut 9,0, le second 1,00, d'où une pente de 9,00. Il explique la droite d'iso-coût, situe le losange au seuil 0,73 et compare, pour 1 000 personnes, 111 unités au seuil actuel contre 46 au seuil optimal."}
+
+La pente se décompose en deux facteurs :
+
+- $(1-p)/p$, le **rapport entre non-malades et malades** : quand la maladie est rare, chaque pas vers la droite produit beaucoup de faux positifs pour peu de malades récupérés ;
+- $C_{FP}/C_{FN} = 1/R$, le **rapport des coûts** : plus un faux négatif est grave, plus on accepte de faux positifs pour l'éviter.
+
+## L'effet du ratio et de la prévalence {#sec-effet-ratio}
+
+Le @tbl-cout-ratio montre comment le seuil optimal se déplace avec le ratio de coûts, dans le scénario *Excellent* à 10 % de prévalence.
+
+| Ratio $R = C_{FN}/C_{FP}$ | Pente $m$ | Seuil de coût minimal |
+|:--:|:--:|:--:|
+| 1 | 9,00 | 0,73 |
+| 5 | 1,80 | 0,56 |
+| 9 | 1,00 | 0,55 |
+| 10 | 0,90 | 0,55 |
+| 20 | 0,45 | 0,43 |
+
+: Seuil de coût minimal selon le ratio de coûts, scénario *Excellent*, prévalence de 10 %. {#tbl-cout-ratio}
+
+Quand un faux négatif devient plus coûteux, la droite d'iso-coût s'aplatit, son point d'appui glisse vers la droite de la courbe ROC, et le seuil optimal baisse : on déclare positives davantage de personnes pour manquer moins de malades. La prévalence agit de la même façon : quand la maladie devient plus fréquente, $(1-p)/p$ diminue, la droite s'aplatit et le seuil optimal baisse. Une maladie rare, à l'inverse, pousse vers un seuil exigeant.
+
+Faites l'expérience : avec la case d'iso-coût cochée, déplacez lentement le curseur du ratio de 1 à 20 et observez la droite pivoter et le losange glisser le long de la courbe (@fig-roc-isocout-r10).
+
+![La droite d'iso-coût avec $R = 10$ : pente $m = 0{,}9$, seuil de coût minimal 0,55.](images/fig-roc-isocout-r10.png){#fig-roc-isocout-r10 fig-alt="La même courbe ROC avec une droite tiretée beaucoup moins raide, qui touche la courbe dans le coude, au losange noir du seuil 0,55, tout près du point orange du seuil 0,50. La légende indique une pente de 0,90."}
+
+## Youden, un cas particulier {#sec-youden-cas-particulier}
+
+La @sec-youden présentait le seuil de Youden comme le point de la courbe le plus éloigné de la diagonale. Or ce point est aussi celui où une droite de **pente 1**, la pente de la diagonale, soutient au plus haut la ROC (ou son enveloppe convexe). La règle de Youden est donc la règle du coût minimal dans le cas particulier où $m = 1$, c'est-à-dire :
+
+$$
+p \times C_{FN} = (1-p) \times C_{FP}.
+$$
+
+À 10 % de prévalence, cette égalité exige $R = 0{,}9/0{,}1 = 9$ : la règle de Youden revient à juger qu'**un faux négatif coûte neuf fois plus cher qu'un faux positif**. L'application le confirme : avec un ratio de 9, la règle *Coût minimal* retient le seuil 0,55, exactement le seuil de Youden. Utiliser la règle de Youden, c'est donc adopter sans le dire une hypothèse de coût qui dépend de la prévalence.
+
+## Quand le test n'apporte rien {#sec-test-inutile}
+
+Il arrive qu'aucun seuil ne fasse vraiment mieux que l'une des deux extrémités. Choisissez le scénario *Aucun (hasard)*, une prévalence de 10 % et un ratio de 5. Déclarer tout le monde négatif coûte $100 \times 5 = 500$ unités ; déclarer tout le monde positif en coûte 900. Entre les deux, la courbe de coût ne descend guère sous 500 : la section *Le coût attendu selon le seuil* indique qu'aucun seuil ne fait vraiment mieux que de déclarer tout le monde négatif. Le test n'apporte presque rien à la décision.
+
+Ce diagnostic est précieux. Il rappelle qu'un test n'a de valeur que s'il permet de prendre de meilleures décisions qu'en s'en passant, compte tenu de la prévalence et des coûts.
+
+::: {.callout-warning title="Erreurs fréquentes"}
+| Erreur | Pourquoi c'est faux | Correction |
+|:--|:--|:--|
+| Renoncer au raisonnement par les coûts faute de les connaître en argent. | Seul le rapport $R$ compte, et il peut être discuté qualitativement. | Fixer un ordre de grandeur plausible et vérifier si le seuil optimal en dépend beaucoup. |
+| Croire que le seuil optimal ne dépend que du test. | Il dépend aussi de la prévalence et des coûts, par la pente $m$. | Recalculer le seuil pour chaque population et chaque usage. |
+| Confondre une droite d'iso-coût avec la diagonale. | La diagonale a une pente de 1 ; une droite d'iso-coût a une pente $m$, qui peut être très différente. | Ne parler de diagonale que pour le test au hasard. |
+| Chercher le seuil « exact » quand la zone presque optimale est large. | Dans cette zone, les différences de coût sont minimes. | Utiliser la largeur de la zone pour juger si le choix précis importe. |
+| Utiliser la règle de Youden en la croyant neutre. | Elle suppose $p \times C_{FN} = (1-p) \times C_{FP}$. | Expliciter l'hypothèse de coût, ou choisir $R$ directement. |
+:::
+
+## Exercices {#sec-ex-couts}
+
+1. **(Calcul)** Avec les réglages de départ, au seuil 0,50, calculez le coût attendu pour 1 000 personnes avec $R = 1$, puis avec $R = 10$. Vérifiez dans la section *Le coût attendu selon le seuil*.
+
+2. **(Calcul)** Calculez la pente $m$ de la droite d'iso-coût pour une prévalence de 30 % et un ratio de 10. Le seuil optimal sera-t-il plutôt dans la montée, le coude ou le plateau de la courbe ROC ?
+
+3. **(App)** Dans le scénario *Excellent* à 10 % de prévalence, appliquez la règle *Coût minimal* avec les ratios 1, 5, 10 et 20. Retrouvez le @tbl-cout-ratio et notez, pour chaque ratio, le nombre de faux négatifs et de faux positifs pour 1 000 personnes.
+
+4. **(App)** Quelle valeur de $R$ rend la règle du coût minimal équivalente à la règle de Youden quand la prévalence est de 20 % ? Calculez-la, puis vérifiez dans l'application.
+
+5. **(App)** Dans le scénario *Moyen* à 10 % de prévalence avec $R = 5$, relevez les bornes de la zone presque optimale. Recommencez avec $R = 1$. Dans quel cas le choix précis du seuil importe-t-il le plus ?
+
+6. **(Réflexion)** Un comité doit fixer le seuil d'un test de dépistage, mais ses membres ne s'accordent pas sur le ratio de coûts : certains proposent 5, d'autres 20. Comment l'application peut-elle les aider à décider si ce désaccord a des conséquences pratiques ?
+
+## Quiz {#sec-quiz-couts}
+
+**Question 1.** Dans le plan ROC, une droite d'iso-coût réunit :
+
+a) les points de même sensibilité ;
+b) les points qui entraînent le même coût attendu ;
+c) les points de même seuil.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Tous les couples (taux de faux positifs, sensibilité) de même coût attendu sont alignés sur une droite de pente $m$.
+:::
+
+**Question 2.** Un faux négatif devient beaucoup plus coûteux qu'auparavant. Le seuil de coût minimal :
+
+a) monte ;
+b) baisse ;
+c) ne change pas.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** La pente $m$ diminue, la droite s'aplatit et son point d'appui glisse vers la droite de la courbe : on déclare positives plus de personnes pour manquer moins de malades.
+:::
+
+**Question 3.** La règle de Youden correspond à une droite d'iso-coût de pente :
+
+a) 0 ;
+b) 1 ;
+c) $(1-p)/p$.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Maximiser $J = \text{Se} - \text{FPR}$ revient à chercher le plus haut point d'appui d'une droite de pente 1.
+:::
+
+**Question 4.** Avec une maladie rare et des coûts égaux, la droite d'iso-coût est :
+
+a) très raide, ce qui pousse vers un seuil exigeant ;
+b) presque horizontale, ce qui pousse vers un seuil bas ;
+c) confondue avec la diagonale.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**a)** Le facteur $(1-p)/p$ est alors grand : chaque pas vers la droite de la courbe produit beaucoup de faux positifs pour peu de malades récupérés.
+:::

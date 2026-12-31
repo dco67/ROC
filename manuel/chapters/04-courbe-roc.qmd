@@ -1,0 +1,240 @@
+# La courbe ROC {#sec-courbe-roc}
+
+```{r}
+#| label: setup-ch04
+#| include: false
+#| cache: false
+source("../_common.R")
+library(patchwork)
+ech <- simuler()
+tx <- taux(ech)
+roc_ex <- roc_empirique(ech)
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez en mesure de :
+
+- construire une courbe ROC à partir des couples (taux de faux positifs, sensibilité) obtenus pour différents seuils ;
+- lire la courbe : sa diagonale, son coin idéal, sa montée, son coude et son plateau ;
+- expliquer l'origine des marches d'escalier d'une courbe empirique ;
+- comparer la courbe de tests plus ou moins discriminants ;
+- dire ce que la courbe ROC montre et ce qu'elle efface.
+:::
+
+::: {.callout-important title="Idée centrale"}
+La courbe ROC place chaque seuil possible en un point : son taux de faux positifs en abscisse, sa sensibilité en ordonnée. Elle résume ainsi, sur un seul graphique, tous les compromis qu'offre un test. Plus la courbe s'approche du coin supérieur gauche, meilleur est le test ; plus elle colle à la diagonale, plus il ressemble au hasard. En contrepartie, la courbe efface l'axe des seuils et ignore la prévalence.
+:::
+
+## Construire la courbe point par point {#sec-construire-roc}
+
+Le @tbl-se-sp-seuils du chapitre 2 donnait la sensibilité et la spécificité pour cinq seuils. Remplaçons la spécificité par son complément, le taux de faux positifs, et traitons chaque ligne comme les coordonnées d'un point (@tbl-points-roc).
+
+| Seuil | Taux de faux positifs ($1 - \text{Sp}$) | Sensibilité |
+|:--:|:--:|:--:|
+| 0,20 | 0,617 | 0,995 |
+| 0,30 | 0,395 | 0,972 |
+| 0,50 | 0,110 | 0,885 |
+| 0,70 | 0,018 | 0,658 |
+| 0,90 | 0,000 | 0,273 |
+
+: Cinq points de la courbe ROC, scénario *Excellent*. {#tbl-points-roc}
+
+La @fig-construction place ces cinq points dans un carré dont l'axe horizontal est le taux de faux positifs et l'axe vertical la sensibilité. Si l'on répète l'opération pour tous les seuils possibles et que l'on relie les points, on obtient la **courbe ROC**, de l'anglais *Receiver Operating Characteristic*, un terme hérité de l'analyse des signaux radar [@metz1978]. Fawcett [-@fawcett2006] en donne une introduction générale, du point de vue de la classification. Les deux extrémités de la courbe sont toujours les mêmes :
+
+- au **seuil 0**, tout le monde est déclaré positif : sensibilité de 100 %, taux de faux positifs de 100 % ; c'est le coin (1, 1) ;
+- au **seuil 1**, personne n'est déclaré positif : sensibilité et taux de faux positifs nuls ; c'est le coin (0, 0).
+
+Entre les deux, abaisser le seuil fait monter les deux taux à la fois, et le point se déplace vers le haut et vers la droite.
+
+```{r}
+#| label: fig-construction
+#| fig-cap: "Construire la courbe ROC. À gauche, les cinq seuils du tableau, plus les deux extrémités (seuil 0 en haut à droite, seuil 1 en bas à gauche) : chaque seuil devient un point, et l'étiquette rappelle de quel seuil il s'agit. À droite, la même opération répétée pour tous les seuils : les points sont si serrés qu'ils forment une courbe. Scénario *Excellent*."
+#| fig-alt: "Deux carrés. À gauche, sept points reliés par des segments tiretés : (0 ; 0) pour le seuil 1, puis 0,90 en (0,000 ; 0,273), 0,70 en (0,018 ; 0,658), 0,50 en (0,110 ; 0,885), 0,30 en (0,395 ; 0,972), 0,20 en (0,617 ; 0,995) et (1 ; 1) pour le seuil 0. À droite, la courbe ROC complète passe par ces mêmes points ; elle monte presque à la verticale puis s'aplatit près du haut."
+#| fig-height: 4.3
+cinq <- tx %>% filter(seuil %in% c(0.2, 0.3, 0.5, 0.7, 0.9)) %>%
+  bind_rows(tibble(seuil = c(0, 1), se = c(1, 0), fpr = c(1, 0))) %>% arrange(fpr, se) %>%
+  mutate(hj = ifelse(seuil == 0, 0.5, -0.15), vj = ifelse(seuil == 0, 1.7, ifelse(seuil == 1, -0.4, 1.1)))
+base_roc <- function() {
+  list(geom_abline(intercept = 0, slope = 1, linetype = "dotted", colour = "grey50"),
+       coord_equal(xlim = c(0, 1), ylim = c(0, 1)),
+       scale_x_continuous(labels = axe_virgule), scale_y_continuous(labels = axe_virgule),
+       labs(x = "Taux de faux positifs (1 − Sp)", y = "Sensibilité"))
+}
+g1 <- ggplot(cinq, aes(fpr, se)) + base_roc() +
+  geom_path(linetype = "dashed", colour = "grey40") +
+  geom_point(colour = pal$point, size = 2.8) +
+  geom_label(aes(label = fr(seuil), hjust = hj, vjust = vj), size = 3.1,
+             label.size = 0, fill = "white", colour = pal$texte_malades) +
+  labs(title = "Sept seuils, sept points", subtitle = "L'étiquette donne le seuil")
+g2 <- ggplot(roc_ex, aes(fpr, se)) + base_roc() +
+  geom_step(direction = "hv", linewidth = 0.8) +
+  geom_point(data = cinq, colour = pal$point, size = 2.3) +
+  labs(title = "Tous les seuils : la courbe ROC", subtitle = "Les sept points y sont toujours")
+g1 | g2
+```
+
+## Lire la courbe {#sec-lire-roc}
+
+Ouvrez l'onglet *Courbe ROC*. Pour ce chapitre, décochez la case *Afficher la droite d'iso-coût et le seuil de coût minimal*, sous le graphique ; elle servira au @sec-couts (@fig-roc-base).
+
+![L'onglet *Courbe ROC* du scénario *Excellent*, au seuil 0,50, droite d'iso-coût masquée. Sous le graphique, l'encadré orangé traduit le seuil en coordonnées.](images/fig-roc-base.png){#fig-roc-base fig-alt="Courbe ROC noire qui monte presque à la verticale le long de l'axe gauche puis longe le haut du carré. La diagonale pointillée va du coin inférieur gauche au coin supérieur droit. Un point orange marque le seuil 0,50 ; des pointillés orange le relient aux axes, avec les étiquettes Se 88,5 % et FP 11,0 %. En bas à droite : AUC = 0,955, IC 95 % [0,946 ; 0,962]. Sous le graphique, l'encadré indique : Seuil 0,50 → (1 − spécificité = 11,0 % ; sensibilité = 88,5 %)."}
+
+Trois repères structurent la lecture :
+
+- la **diagonale pointillée** est la courbe d'un test sans pouvoir discriminant. Un tel test déclarerait positifs malades et non-malades dans la même proportion, et chaque gain de sensibilité se paierait par un gain égal de faux positifs ;
+- le **coin supérieur gauche** (0, 1) représente le test parfait : tous les malades détectés, aucune fausse alarme ;
+- le **point orange** situe le seuil choisi, ici 0,50 : 11 % de faux positifs pour 88,5 % de sensibilité. Les pointillés orange projettent le point sur les deux axes, et les étiquettes *Se* et *FP* donnent ses deux coordonnées.
+
+Sous le graphique, l'encadré *Le seuil choisit un point sur la ROC* fait la traduction dans l'autre sens : il part du seuil et donne les deux coordonnées du point. Plus la courbe s'éloigne de la diagonale vers le coin supérieur gauche, meilleur est le test. La section *Lecture des axes et de la diagonale* de l'interprétation reprend ces repères.
+
+## La forme de la courbe {#sec-forme-roc}
+
+La section *Ce que montre cette courbe-ci* décrit la courbe en trois temps, que la @fig-trois-temps situe sur le graphique. Pour le scénario *Excellent* :
+
+- **La montée initiale.** Tant que le taux de faux positifs reste sous 5 %, la sensibilité atteint déjà 79 %. Une grande partie des malades obtient des scores que presque aucune personne saine n'atteint : ce sont les cas « évidents ».
+- **Le coude.** Le point le plus éloigné de la diagonale correspond au seuil 0,55, avec une sensibilité de 86 % pour 8 % de faux positifs. C'est dans cette zone que se trouvent en général les seuils intéressants.
+- **Le plateau.** Avec 25 % de faux positifs, la sensibilité atteint 95 %, mais il faut accepter 84 % de faux positifs pour atteindre 100 %. Au-delà du coude, abaisser le seuil ajoute beaucoup de fausses alarmes pour peu de malades supplémentaires.
+
+```{r}
+#| label: fig-trois-temps
+#| fig-cap: "Les trois temps de la courbe ROC, scénario *Excellent*. La bande orangée couvre la montée initiale (moins de 5 % de faux positifs) ; le point marque le coude, au seuil de Youden ; la bande grise couvre le plateau (plus de 25 % de faux positifs). Le segment vertical mesure l'écart entre le coude et la diagonale."
+#| fig-alt: "Courbe ROC du scénario Excellent. Une bande orangée étroite le long de l'axe vertical, jusqu'à 5 % de faux positifs, porte l'étiquette Montée : 79 % des malades détectés. Un point au seuil 0,55, vers 8 % de faux positifs et 86 % de sensibilité, porte l'étiquette Coude ; un segment vertical le relie à la diagonale. Une bande grise à partir de 25 % de faux positifs porte l'étiquette Plateau : 95 % à 25 % de faux positifs, 100 % seulement à 84 %."
+#| fig-width: 5.6
+#| fig-height: 5.2
+#| out-width: 70%
+yp <- tx %>% arrange(desc(youden), seuil) %>% slice(1)
+se5 <- max(roc_ex$se[roc_ex$fpr <= 0.05 + 1e-9])
+se25 <- max(roc_ex$se[roc_ex$fpr <= 0.25 + 1e-9])
+fpr100 <- min(roc_ex$fpr[roc_ex$se >= 1 - 1e-9])
+ggplot(roc_ex, aes(fpr, se)) +
+  annotate("rect", xmin = 0, xmax = 0.05, ymin = 0, ymax = 1, fill = "#FBE3D3") +
+  annotate("rect", xmin = 0.25, xmax = 1, ymin = 0, ymax = 1, fill = "grey93") +
+  geom_abline(intercept = 0, slope = 1, linetype = "dotted", colour = "grey50") +
+  geom_step(direction = "hv", linewidth = 0.9) +
+  annotate("segment", x = yp$fpr, xend = yp$fpr, y = yp$fpr, yend = yp$se,
+           colour = pal$point, linewidth = 0.8) +
+  annotate("point", x = yp$fpr, y = yp$se, colour = pal$point, size = 3.2) +
+  annotate("label", x = 0.11, y = 0.42, hjust = 0, size = 3.3, label.size = 0, fill = "white",
+           label = paste0("Montée : sous 5 % de faux\npositifs, ", fr_pct(se5, 0),
+                          " des malades\nsont déjà détectés")) +
+  annotate("label", x = 0.11, y = 0.70, hjust = 0, size = 3.3, label.size = 0,
+           fill = "white", colour = pal$texte_malades,
+           label = paste0("Coude : seuil ", fr(yp$seuil), "\nSe = ", fr_pct(yp$se, 0),
+                          ", FP = ", fr_pct(yp$fpr, 0))) +
+  annotate("label", x = 0.64, y = 0.62, size = 3.3, label.size = 0, fill = "grey93",
+           label = paste0("Plateau : ", fr_pct(se25, 0), " à 25 % de FP,\n100 % seulement à ",
+                          fr_pct(fpr100, 0), " de FP")) +
+  coord_equal(xlim = c(0, 1), ylim = c(0, 1)) +
+  scale_x_continuous(labels = axe_virgule) + scale_y_continuous(labels = axe_virgule) +
+  labs(x = "Taux de faux positifs (1 − Sp)", y = "Sensibilité")
+```
+
+Ces trois temps traduisent le **taux de change** décrit à la @sec-taux-change. Sur la montée, chaque point de faux positifs supplémentaire « achète » beaucoup de sensibilité ; sur le plateau, presque rien. La pente de la courbe en un point mesure exactement ce taux de change, une idée qui sera centrale au @sec-couts.
+
+## Les marches d'escalier {#sec-marches}
+
+En regardant de près, la courbe n'est pas lisse : elle progresse par petites marches. C'est une **courbe empirique**, calculée sur un échantillon fini. Quand le seuil franchit le score d'un malade, la sensibilité augmente d'un cran : c'est une marche verticale. Quand il franchit le score d'une personne saine, le taux de faux positifs augmente d'un cran : c'est une marche horizontale.
+
+Avec 1 000 personnes par groupe, chaque marche vaut 1/1 000, soit 0,1 point de pourcentage : les marches sont à peine visibles. Dépliez le volet *Afficher les réglages avancés de l'échantillon*, dans la barre latérale, et réduisez la *Taille de l'échantillon (par groupe)* à 50 : chaque marche vaut alors 1/50, soit 2 points, et l'escalier devient évident (@fig-marches). Nous reviendrons sur l'effet de la taille de l'échantillon au @sec-incertitude.
+
+```{r}
+#| label: fig-marches
+#| fig-cap: "Les marches d'escalier selon la taille de l'échantillon, scénario *Excellent*. Avec 50 personnes par groupe (à gauche), chaque malade fait monter la courbe de 2 points et chaque non-malade la fait avancer de 2 points. Avec 1 000 personnes par groupe (à droite), les marches ne valent plus que 0,1 point et se fondent en une courbe presque lisse."
+#| fig-alt: "Deux courbes ROC du scénario Excellent. À gauche, avec 50 personnes par groupe, la courbe est un escalier aux marches bien visibles. À droite, avec 1 000 personnes par groupe, la courbe paraît lisse."
+#| fig-height: 4.1
+r50 <- roc_empirique(simuler(n = 50))
+g_m <- function(r, titre) {
+  ggplot(r, aes(fpr, se)) +
+    geom_abline(intercept = 0, slope = 1, linetype = "dotted", colour = "grey50") +
+    geom_step(direction = "hv", linewidth = 0.8) +
+    coord_equal(xlim = c(0, 1), ylim = c(0, 1)) +
+    scale_x_continuous(labels = axe_virgule) + scale_y_continuous(labels = axe_virgule) +
+    labs(title = titre, x = "Taux de faux positifs (1 − Sp)", y = "Sensibilité")
+}
+g_m(r50, "50 personnes par groupe") | g_m(roc_ex, "1 000 personnes par groupe")
+```
+
+## Comparer des tests {#sec-comparer-roc}
+
+La @fig-roc-scenarios compare la courbe de deux autres scénarios.
+
+::: {#fig-roc-scenarios layout-ncol=2}
+![Scénario *Aucun (hasard)* : la courbe suit la diagonale.](images/fig-roc-hasard.png){#fig-roc-hasard fig-alt="Courbe ROC du scénario Aucun (hasard) : elle suit la diagonale pointillée d'un coin à l'autre. AUC = 0,508."}
+
+![Scénario *Moyen* : la courbe s'écarte de la diagonale, mais reste loin du coin.](images/fig-roc-moyen.png){#fig-roc-moyen fig-alt="Courbe ROC du scénario Moyen : elle monte au-dessus de la diagonale de façon arrondie, sans approcher le coin supérieur gauche. Au seuil 0,50, sensibilité 50,6 % pour 11,4 % de faux positifs. AUC = 0,805."}
+
+La courbe ROC de deux tests moins discriminants.
+:::
+
+Dans le scénario *Aucun (hasard)*, la courbe suit la diagonale, aux fluctuations d'échantillonnage près : le test n'apporte rien. Dans le scénario *Moyen*, la courbe s'en écarte nettement, mais sa montée initiale est lente. Sous 5 % de faux positifs, la sensibilité n'atteint que 31 %, contre 79 % pour le scénario *Excellent*. Le lien avec l'histogramme du chapitre 1 est direct : **plus les distributions se chevauchent, plus la courbe ROC se rapproche de la diagonale**.
+
+## Ce que la courbe montre, ce qu'elle efface {#sec-roc-efface}
+
+La courbe ROC a deux propriétés qui font sa force et sa limite.
+
+**Elle efface l'axe des seuils.** Chaque point correspond à un seuil, mais la courbe ne dit pas lequel. On ne peut pas lire sur la ROC qu'un point donné correspond au seuil 0,55 ; l'onglet *Sensibilité et spécificité*, qui garde le seuil en abscisse, est fait pour cela. Les deux graphiques sont deux vues des mêmes données : la ROC trace la courbe orange de l'onglet *Sensibilité et spécificité* contre le complément de la courbe bleue.
+
+**Elle ignore la prévalence.** Ses deux axes se calculent chacun dans un seul groupe. Déplacez le curseur de prévalence : la courbe ne bouge pas. C'est une force, car la courbe décrit le test lui-même et se compare d'une étude à l'autre [@zweig1993]. C'est aussi une limite, car au seuil 0,50, ce même point correspond à une VPP de 47 % seulement quand la prévalence est de 10 %. La section *Ce que la courbe ROC ne montre pas* le rappelle, et le @sec-precision-rappel y répond.
+
+::: {.callout-warning title="Erreurs fréquentes"}
+| Erreur | Pourquoi c'est faux | Correction |
+|:--|:--|:--|
+| Lire l'axe horizontal comme la spécificité. | L'axe horizontal est $1 - \text{Sp}$, le taux de faux positifs : il croît vers la droite. | Un point à gauche a une spécificité élevée. |
+| Chercher le seuil d'un point sur la courbe ROC. | La courbe efface l'axe des seuils. | Lire le seuil dans l'onglet *Sensibilité et spécificité* ou dans l'étiquette du point. |
+| Croire que la courbe change avec la prévalence. | Ses deux axes se calculent chacun dans un seul groupe. | Utiliser la courbe précision-rappel pour voir l'effet de la prévalence. |
+| Interpréter chaque petite marche comme une propriété du test. | Les marches viennent du caractère fini de l'échantillon. | Juger la forme générale, et l'incertitude au @sec-incertitude. |
+:::
+
+## Exercices {#sec-ex-roc}
+
+1. **(Calcul)** Reprenez les données de l'exercice 2 du chapitre 1. Quelles sont les coordonnées du point ROC correspondant au seuil retenu ?
+
+2. **(App)** Dans le scénario *Excellent*, placez le seuil à 0,30, puis à 0,70. Notez la position du point orange sur la courbe ROC et retrouvez les coordonnées du @tbl-points-roc.
+
+3. **(App)** Dans le scénario *Moyen*, quelle sensibilité obtient-on en acceptant 25 % de faux positifs ? Comparez avec le scénario *Excellent*.
+
+4. **(App)** Dépliez *Afficher les réglages avancés de l'échantillon*, réduisez la taille de l'échantillon à 50 par groupe, puis cliquez plusieurs fois sur *Tirer un nouvel échantillon*. Décrivez ce qui change dans la forme de la courbe.
+
+5. **(Réflexion)** Que signifierait une courbe ROC située nettement **sous** la diagonale ? Comment pourrait-on rendre un tel test utile ?
+
+## Quiz {#sec-quiz-roc}
+
+**Question 1.** Le point (0, 1) de la courbe ROC correspond :
+
+a) à un test qui déclare tout le monde positif ;
+b) à un test parfait ;
+c) à un test sans pouvoir discriminant.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Aucun faux positif et une sensibilité de 100 % : tous les malades sont détectés et aucun non-malade n'est inquiété.
+:::
+
+**Question 2.** Quand on abaisse le seuil de décision, le point sur la courbe ROC se déplace :
+
+a) vers le bas et vers la gauche ;
+b) vers le haut et vers la droite ;
+c) le long de la diagonale.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Plus de personnes sont déclarées positives : la sensibilité et le taux de faux positifs augmentent tous les deux.
+:::
+
+**Question 3.** Les marches d'escalier d'une courbe ROC :
+
+a) indiquent des seuils mal choisis ;
+b) proviennent du caractère fini de l'échantillon ;
+c) mesurent la prévalence.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Chaque marche correspond à une personne qui franchit le seuil. Elles rapetissent quand l'échantillon grandit.
+:::
+
+**Question 4.** Pour savoir à quel seuil correspond un point de la courbe ROC, il faut :
+
+a) lire son abscisse ;
+b) consulter l'onglet *Sensibilité et spécificité* ou l'étiquette du point ;
+c) calculer l'aire sous la courbe.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** La courbe ROC n'affiche pas les seuils ; l'onglet *Sensibilité et spécificité* les garde en abscisse.
+:::

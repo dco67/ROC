@@ -1,0 +1,204 @@
+# La courbe précision-rappel {#sec-precision-rappel}
+
+```{r}
+#| label: setup-ch07
+#| include: false
+#| cache: false
+source("../_common.R")
+library(patchwork)
+ech <- simuler()
+tx <- taux(ech)
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez en mesure de :
+
+- définir le rappel et la précision, et les relier à la sensibilité et à la valeur prédictive positive ;
+- construire une courbe précision-rappel à partir de la courbe ROC et de la prévalence ;
+- lire la courbe : son départ, sa descente, son point d'arrivée et sa ligne de base ;
+- comparer les courbes d'un même test à différentes prévalences ;
+- dire quand la courbe précision-rappel est plus informative que la courbe ROC.
+:::
+
+::: {.callout-important title="Idée centrale"}
+La courbe précision-rappel répond à la question que la ROC laisse de côté : parmi les personnes déclarées positives, combien sont réellement malades ? Elle trace la précision (la VPP) en fonction du rappel (la sensibilité), pour tous les seuils. Contrairement à la ROC, elle dépend de la prévalence : le même test donne une courbe haute quand la maladie est fréquente, et une courbe effondrée quand elle est rare. Sa ligne de base n'est pas une diagonale, mais la prévalence elle-même.
+:::
+
+## Deux nouveaux noms pour deux anciennes notions {#sec-rappel-precision}
+
+La courbe précision-rappel vient de la recherche documentaire et de l'apprentissage automatique, d'où un vocabulaire différent pour des notions déjà rencontrées :
+
+- le **rappel** est la sensibilité : la proportion des malades que le test détecte ;
+- la **précision** est la valeur prédictive positive : la proportion de malades parmi les positifs.
+
+Les deux mesures partagent le même numérateur, les vrais positifs, mais pas le même dénominateur. La @fig-deux-denominateurs le montre sur le tableau des 1 000 personnes du chapitre 3 : le rappel se lit sur la **ligne** des malades, la précision sur la **colonne** des résultats positifs.
+
+```{r}
+#| label: fig-deux-denominateurs
+#| fig-cap: "Même numérateur, deux dénominateurs (réglages de départ : seuil 0,50, prévalence de 10 %). À gauche, le rappel : parmi les 100 malades (la ligne encadrée), 89 sont détectés. À droite, la précision : parmi les 188 résultats positifs (la colonne encadrée), 89 sont de vrais malades."
+#| fig-alt: "Deux tableaux 2 × 2 identiques, avec en ligne Malades et Non-malades, en colonne Test positif et Test négatif, et les effectifs 89, 11, 99 et 801. À gauche, la ligne des malades est encadrée : rappel = 89 / 100 = 88,5 %. À droite, la colonne des tests positifs est encadrée : précision = 89 / 188 = 47,2 %."
+#| fig-height: 3.4
+se0 <- mean(ech$score[ech$malade] >= 0.5); sp0 <- mean(ech$score[!ech$malade] < 0.5)
+e <- effectifs(se0, sp0, 0.10)
+cases <- tibble(ligne = c("Malades", "Malades", "Non-malades", "Non-malades"),
+                colonne = c("Test positif", "Test négatif", "Test positif", "Test négatif"),
+                n = c(e$vp, e$fn, e$fp, e$vn), fond = c(pal$vp, pal$fn, pal$fp, pal$vn),
+                encre = c("white", "black", "white", "black")) %>%
+  mutate(x = ifelse(colonne == "Test positif", 1, 2), y = ifelse(ligne == "Malades", 2, 1))
+tableau <- function(cadre, titre) {
+  ggplot(cases) +
+    geom_tile(aes(x, y, fill = fond), colour = "white", linewidth = 1.2) +
+    geom_text(aes(x, y, label = n, colour = encre), size = 6, fontface = "bold") +
+    annotate("rect", xmin = cadre[1], xmax = cadre[2], ymin = cadre[3], ymax = cadre[4],
+             fill = NA, colour = "black", linewidth = 1.4) +
+    scale_fill_identity() + scale_colour_identity() +
+    scale_x_continuous(breaks = 1:2, labels = c("Test positif", "Test négatif"), position = "top") +
+    scale_y_continuous(breaks = 1:2, labels = c("Non-malades", "Malades")) +
+    coord_equal() + labs(x = NULL, y = NULL, caption = titre) +
+    theme(panel.grid = element_blank(), panel.border = element_blank(),
+          axis.ticks = element_blank(), axis.text = element_text(size = 11),
+          plot.caption = element_text(hjust = 0.5, size = 12))
+}
+tableau(c(0.45, 2.55, 1.45, 2.55),
+        paste0("Rappel = ", e$vp, " / ", e$malades, " = ", fr_pct(se0))) |
+  tableau(c(0.45, 1.55, 0.45, 2.55),
+          paste0("Précision = ", e$vp, " / ", e$vp + e$fp, " = ",
+                 fr_pct(0.1 * se0 / (0.1 * se0 + 0.9 * (1 - sp0)))))
+```
+
+La courbe précision-rappel place chaque seuil en un point, son rappel en abscisse et sa précision en ordonnée. Elle se déduit de la courbe ROC grâce à la formule de Bayes (@eq-bayes) : pour chaque seuil, on connaît la sensibilité et la spécificité, et la prévalence donne la précision. Il existe donc une correspondance exacte entre les deux courbes, pour une prévalence donnée [@davis2006]. La @fig-roc-vers-pr suit trois seuils d'une courbe à l'autre. Mais elles ne montrent pas la même chose.
+
+```{r}
+#| label: fig-roc-vers-pr
+#| fig-cap: "Trois seuils, vus sur les deux courbes (scénario *Excellent*, prévalence de 10 %). Sur la ROC, à gauche, abaisser le seuil fait monter et avancer le point. Sur la courbe précision-rappel, à droite, le même abaissement fait avancer le point vers la droite (plus de rappel) mais le fait descendre (moins de précision). Le rappel est le même sur les deux graphiques : c'est la sensibilité."
+#| fig-alt: "Deux graphiques côte à côte. À gauche, la courbe ROC avec trois points étiquetés 0,70, 0,50 et 0,30, de plus en plus haut et à droite. À droite, la courbe précision-rappel à 10 % de prévalence avec les trois mêmes seuils : 0,70 en (0,66 ; 0,80), 0,50 en (0,89 ; 0,47) et 0,30 en (0,97 ; 0,21) ; le point descend à mesure que le seuil baisse."
+#| fig-height: 4.3
+p0 <- 0.10
+roc_ex <- roc_empirique(ech)
+pr_ex <- roc_ex %>% mutate(prec = p0 * se / (p0 * se + (1 - p0) * fpr)) %>% filter(se > 0)
+trois <- tx %>% filter(seuil %in% c(0.3, 0.5, 0.7)) %>%
+  mutate(prec = p0 * se / (p0 * se + (1 - p0) * fpr), etiq = paste("seuil", fr(seuil)))
+gauche <- ggplot(roc_ex, aes(fpr, se)) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dotted", colour = "grey50") +
+  geom_step(direction = "hv", linewidth = 0.8) +
+  geom_point(data = trois, colour = pal$point, size = 3) +
+  geom_label(data = trois, aes(label = etiq), hjust = -0.15, vjust = 1.2, size = 3.1,
+             label.size = 0, fill = "white", colour = pal$texte_malades) +
+  coord_equal(xlim = c(0, 1), ylim = c(0, 1)) +
+  scale_x_continuous(labels = axe_virgule) + scale_y_continuous(labels = axe_virgule) +
+  labs(title = "Courbe ROC", x = "Taux de faux positifs", y = "Sensibilité (rappel)")
+droite <- ggplot(pr_ex, aes(se, prec)) +
+  geom_hline(yintercept = p0, linetype = "dashed", colour = "grey50") +
+  geom_step(colour = pal$sp, linewidth = 0.8) +
+  geom_point(data = trois, aes(se, prec), colour = pal$point, size = 3) +
+  geom_label(data = trois, aes(se, prec, label = etiq), hjust = 1.15, size = 3.1,
+             label.size = 0, fill = "white", colour = pal$texte_malades) +
+  coord_equal(xlim = c(0, 1), ylim = c(0, 1)) +
+  scale_x_continuous(labels = axe_virgule) + scale_y_continuous(labels = axe_virgule) +
+  labs(title = "Courbe précision-rappel (p = 10 %)", x = "Rappel (sensibilité)", y = "Précision (VPP)")
+gauche | droite
+```
+
+## Lire la courbe {#sec-lire-pr}
+
+Ouvrez l'onglet *Courbe précision-rappel* avec les réglages de départ (@fig-pr-base).
+
+![L'onglet *Courbe précision-rappel*, scénario *Excellent*, prévalence de 10 %, seuil 0,50. Les étiquettes orange donnent le rappel et la précision du point, sous forme de fractions.](images/fig-pr-base.png){#fig-pr-base fig-alt="Courbe précision-rappel bleue : elle reste à 1 jusqu'à un rappel d'environ 0,42, descend par paliers puis chute vers la droite jusqu'à 0,10. Une ligne tiretée horizontale à 0,10 porte l'étiquette p = 10 %. Le point orange du seuil 0,50 est en (0,885 ; 0,472) ; ses étiquettes indiquent Rappel 89 / 100 (88,5 %) et Précision 89 / 188 (47,2 %)."}
+
+La section *Ce que montre cette courbe-ci* la décrit en trois temps :
+
+- **Le départ, en haut à gauche.** Jusqu'à un rappel d'environ 42 %, la précision vaut 100 %. Les personnes qui ont les scores les plus élevés sont toutes malades : à un seuil très exigeant, chaque positif est un vrai cas.
+- **Le plateau puis la descente.** La précision reste d'au moins 90 % jusqu'à un rappel d'environ 59 %, puis décroît de plus en plus vite. Au-delà d'un rappel d'environ 87 %, moins d'un positif sur deux est réellement malade.
+- **L'arrivée, à droite.** Au seuil minimal, tout le monde est déclaré positif. Le rappel vaut alors 100 %, et la précision tombe exactement à la prévalence, puisque les positifs sont alors toute la population.
+
+Le point orange situe le seuil 0,50 : un rappel de 88,5 % et une précision de 47,2 %, le résultat de la @sec-frequences-naturelles. Ses deux étiquettes écrivent ces valeurs sous forme de fractions, 89/100 et 89/188 : ce sont les deux dénominateurs de la @fig-deux-denominateurs. Au début de la courbe, la précision varie parfois en dents de scie. Quand il n'y a que quelques positifs, chaque malade ou non-malade qui franchit le seuil fait sauter la proportion.
+
+## La ligne de base est la prévalence {#sec-ligne-base}
+
+Sur la courbe ROC, un test au hasard suit la diagonale. Sur la courbe précision-rappel, il suit une **ligne horizontale à la hauteur de la prévalence** : quel que soit le seuil, la proportion de malades parmi ses positifs est celle de la population. C'est le sens de la ligne tiretée de l'onglet, dont la valeur figure dans la marge de droite (« p = 10 % »).
+
+Cette ligne de base change d'une population à l'autre. Une précision de 30 % est médiocre si la prévalence est de 25 %, mais remarquable si elle est de 1 %. On ne peut donc juger une courbe précision-rappel qu'en la comparant à la prévalence correspondante.
+
+## Le même test à d'autres prévalences {#sec-fantomes}
+
+Cochez la case *Afficher le même modèle à d'autres prévalences (5 %, 20 %, 40 %)*, sous le graphique. Trois courbes grises s'ajoutent : le même test, avec la même courbe ROC, utilisé dans des populations où la maladie est plus ou moins fréquente (@fig-pr-fantomes). Dans les exercices, nous les appelons les **courbes fantômes**.
+
+![Le même test à quatre prévalences. Chaque courbe aboutit, au rappel 1, à sa propre prévalence, indiquée dans la marge.](images/fig-pr-fantomes.png){#fig-pr-fantomes fig-alt="La courbe précision-rappel bleue à 10 % de prévalence, entourée de trois courbes grises. La courbe à 40 % est la plus haute, celle à 20 % est entre les deux, celle à 5 % est la plus basse. Dans la marge de droite, les étiquettes p = 40 %, p = 20 %, p = 10 % et p = 5 % indiquent où chaque courbe aboutit au rappel 1."}
+
+L'effet est saisissant : **plus la maladie est rare, plus la courbe s'affaisse**. Au seuil 0,50, avec le même rappel de 88,5 %, la précision vaut 29,7 % à 5 % de prévalence, 47,2 % à 10 %, 66,8 % à 20 % et 84,3 % à 40 % (@tbl-vpp-prevalence). Chaque courbe aboutit à sa propre prévalence, ce que les étiquettes de la marge rendent visible.
+
+Essayez la même manipulation avec le scénario *Aucun (hasard)* : les quatre courbes deviennent quatre lignes à peu près horizontales, chacune à la hauteur de sa prévalence. Un test sans pouvoir discriminant ne fait jamais mieux que la proportion de malades déjà présente.
+
+## Quand préférer la courbe précision-rappel ? {#sec-quand-pr}
+
+La courbe ROC et la courbe précision-rappel ne s'opposent pas : elles répondent à deux questions.
+
+- **La ROC** juge le **pouvoir discriminant** du test. Elle ignore la prévalence, ce qui permet de comparer des tests évalués dans des études différentes.
+- **La précision-rappel** juge **ce que vaut un résultat positif** dans la population visée. Elle intègre la prévalence, ce qui la rend indispensable quand la maladie est rare.
+
+Saito et Rehmsmeier [-@saito2015] ont montré que, lorsque les malades sont nettement minoritaires, la courbe ROC peut donner une image trop flatteuse : une ROC proche du coin idéal peut correspondre à une précision médiocre. La courbe précision-rappel révèle alors ce que la ROC masque. Une règle pratique : **si la décision porte sur les personnes déclarées positives** (qui sera examiné, traité ou rappelé), la courbe précision-rappel est l'outil naturel.
+
+Un dernier repère, tiré de la section *Conséquence pratique* : à 10 % de prévalence, exiger une précision d'au moins 90 % limite le rappel à environ 59 %. Il faudrait alors accepter de manquer environ 41 % des malades. C'est le prix d'un test de dépistage qui « ne se tromperait presque jamais » sur ses positifs.
+
+::: {.callout-warning title="Erreurs fréquentes"}
+| Erreur | Pourquoi c'est faux | Correction |
+|:--|:--|:--|
+| Juger une courbe précision-rappel par rapport à 0,5. | La ligne de base est la prévalence, pas 0,5. | Comparer la courbe à la ligne de la prévalence. |
+| Transposer une courbe précision-rappel d'une population à une autre. | Elle dépend de la prévalence. | Transposer la ROC, puis recalculer la précision-rappel. |
+| Conclure d'une ROC excellente que les positifs seront presque tous malades. | La ROC ignore la prévalence. | Consulter la précision au seuil retenu. |
+| Relier les points d'une courbe précision-rappel par des segments de droite. | Entre deux seuils, la précision ne varie pas linéairement avec le rappel. | Tracer la courbe point par point, comme le fait l'application. |
+:::
+
+## Exercices {#sec-ex-pr}
+
+1. **(App)** Avec les réglages de départ, relevez le rappel au-delà duquel la précision passe sous 50 %. Recommencez avec une prévalence de 40 %. Expliquez la différence.
+
+2. **(Calcul)** Un test a, à un certain seuil, une sensibilité de 60 % et une spécificité de 99 %. Calculez sa précision à 5 % de prévalence, puis à 0,5 %.
+
+3. **(App)** Cochez les courbes fantômes (*Afficher le même modèle à d'autres prévalences*). Pour un rappel de 90 %, estimez graphiquement la précision à 5 %, 10 %, 20 % et 40 % de prévalence.
+
+4. **(App)** Choisissez le scénario *Aucun (hasard)* et cochez les courbes fantômes. Décrivez ce que vous voyez et expliquez-le.
+
+5. **(Réflexion)** Un service de santé publique hésite entre présenter la courbe ROC ou la courbe précision-rappel d'un nouveau test de dépistage à des décideurs. La maladie touche 2 % de la population. Que lui conseillez-vous, et pourquoi ?
+
+## Quiz {#sec-quiz-pr}
+
+**Question 1.** Dans la courbe précision-rappel, le rappel désigne :
+
+a) la spécificité ;
+b) la sensibilité ;
+c) la valeur prédictive négative.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Le rappel est la proportion des malades que le test détecte, c'est-à-dire la sensibilité.
+:::
+
+**Question 2.** Au rappel de 100 %, la précision d'un test vaut toujours :
+
+a) 100 % ;
+b) 50 % ;
+c) la prévalence.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**c)** Pour détecter tous les malades à coup sûr, il faut déclarer tout le monde positif ; la proportion de malades parmi les positifs est alors celle de la population.
+:::
+
+**Question 3.** On passe d'une prévalence de 20 % à une prévalence de 5 %. La courbe précision-rappel :
+
+a) ne change pas, comme la ROC ;
+b) s'affaisse ;
+c) monte.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Avec moins de malades, chaque positif a plus de chances d'être une fausse alerte : la précision baisse à tous les rappels.
+:::
+
+**Question 4.** Quand la courbe précision-rappel est-elle particulièrement utile ?
+
+a) Quand la maladie est rare et que la décision porte sur les personnes déclarées positives.
+b) Quand on veut comparer deux tests évalués à des prévalences différentes.
+c) Quand la prévalence vaut 50 %.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**a)** Pour comparer des tests indépendamment de la prévalence, la ROC est mieux adaptée ; à 50 % de prévalence, les deux courbes apportent des informations voisines.
+:::

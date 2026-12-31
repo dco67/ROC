@@ -1,0 +1,240 @@
+# Prévalence, valeurs prédictives et théorème de Bayes {#sec-valeurs-predictives}
+
+```{r}
+#| label: setup-ch03
+#| include: false
+#| cache: false
+source("../_common.R")
+ech <- simuler()
+se0 <- mean(ech$score[ech$malade] >= 0.5)
+sp0 <- mean(ech$score[!ech$malade] < 0.5)
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez en mesure de :
+
+- définir la valeur prédictive positive (VPP) et la valeur prédictive négative (VPN) ;
+- les calculer à partir de la sensibilité, de la spécificité et de la prévalence, par les fréquences naturelles et par la formule de Bayes ;
+- expliquer pourquoi un très bon test peut produire plus de faux positifs que de vrais positifs ;
+- lire les courbes de VPP et de VPN dans l'onglet *Sensibilité et spécificité* ;
+- éviter la confusion entre sensibilité et valeur prédictive positive.
+:::
+
+::: {.callout-important title="Idée centrale"}
+La sensibilité répond à la question « parmi les malades, combien le test détecte-t-il ? ». La personne qui reçoit un résultat positif pose une autre question : « maintenant que mon test est positif, quelle est la probabilité que je sois malade ? ». La réponse, la valeur prédictive positive, dépend fortement de la prévalence. Quand la maladie est rare, les faux positifs proviennent d'un réservoir immense de personnes saines, et ils peuvent l'emporter sur les vrais positifs même avec un excellent test.
+:::
+
+## Changer de point de vue {#sec-point-de-vue}
+
+La sensibilité et la spécificité adoptent le point de vue de l'évaluateur, qui connaît le statut réel de chacun et se demande comment le test classe chaque groupe. Le clinicien et la personne dépistée sont dans la situation inverse : ils connaissent le résultat du test, mais pas le statut réel. Ce qui les intéresse, ce sont les **valeurs prédictives** :
+
+$$
+\text{VPP} = \frac{\text{VP}}{\text{VP} + \text{FP}}, \qquad \text{VPN} = \frac{\text{VN}}{\text{VN} + \text{FN}}.
+$$
+
+La **VPP** est la proportion de malades parmi les personnes déclarées positives. En apprentissage automatique, on l'appelle la **précision** ; c'est l'axe vertical de la courbe précision-rappel du @sec-precision-rappel. La **VPN** est la proportion de non-malades parmi les personnes déclarées négatives.
+
+Contrairement à la sensibilité et à la spécificité, ces deux proportions **mélangent les groupes** : le dénominateur de la VPP contient des malades (les VP) et des non-malades (les FP). Elles dépendent donc de la proportion de malades dans la population, la prévalence.
+
+## Les fréquences naturelles {#sec-frequences-naturelles}
+
+La façon la plus sûre de calculer une valeur prédictive est de raisonner sur des effectifs plutôt que sur des probabilités. Gigerenzer et Hoffrage [-@gigerenzer1995] ont montré que ce format, dit des **fréquences naturelles**, améliore nettement le raisonnement bayésien, même chez des personnes sans formation particulière. C'est exactement ce que fait le tableau *Conséquences du seuil choisi*.
+
+Prenons les réglages de départ : sensibilité de 88,5 %, spécificité de 89,0 %, prévalence de 10 %. Sur 1 000 personnes dépistées :
+
+1. **100 sont malades** (10 %) et **900 ne le sont pas** ;
+2. parmi les 100 malades, le test en détecte 88,5 %, soit environ **89 vrais positifs** et **11 faux négatifs** ;
+3. parmi les 900 non-malades, il en déclare positifs à tort 11 %, soit environ **99 faux positifs** et **801 vrais négatifs** ;
+4. au total, **188 personnes** reçoivent un résultat positif, dont **89 seulement** sont malades.
+
+L'arbre de la @fig-arbre suit ces quatre étapes de haut en bas. On le lit comme un partage successif : la prévalence partage les 1 000 personnes en deux groupes, puis le test partage chaque groupe en deux.
+
+```{r}
+#| label: fig-arbre
+#| fig-cap: "L'arbre des fréquences naturelles, réglages de départ (Se = 88,5 %, Sp = 89,0 %, prévalence de 10 %). Chaque branche porte la proportion qui sert au partage. La VPP se lit en bas : on réunit les deux cases « test positif », puis on regarde quelle part est réellement malade."
+#| fig-alt: "Arbre à trois niveaux. En haut, 1 000 personnes. Au deuxième niveau, 100 malades (branche 10 %) et 900 non-malades (branche 90 %). Au troisième niveau, sous les malades : 89 vrais positifs (Se = 88,5 %) et 11 faux négatifs ; sous les non-malades : 99 faux positifs (1 − Sp = 11 %) et 801 vrais négatifs. En bas, un encadré réunit les vrais et les faux positifs : 89 + 99 = 188 résultats positifs, dont 89 malades, soit une VPP de 89 / 188, environ 47 %."
+#| fig-height: 5.2
+e <- effectifs(se0, sp0, 0.10)
+noeuds <- tibble(
+  x = c(0, -2, 2, -3.2, -0.8, 0.8, 3.2),
+  y = c(3, 2, 2, 1, 1, 1, 1),
+  texte = c("1 000 personnes",
+            paste(e$malades, "malades"), paste(e$sains, "non-malades"),
+            paste0(e$vp, " vrais positifs\n(test positif)"),
+            paste0(e$fn, " faux négatifs\n(test négatif)"),
+            paste0(e$fp, " faux positifs\n(test positif)"),
+            paste0(e$vn, " vrais négatifs\n(test négatif)")),
+  fond = c("grey92", "#FBE3D3", "#DCEBF6", pal$vp, pal$fn, pal$fp, pal$vn),
+  encre = c("black", pal$texte_malades, pal$texte_sains, "white", "black", "white", "black")
+)
+branches <- tibble(
+  x = c(0, 0, -2, -2, 2, 2), y = c(3, 3, 2, 2, 2, 2),
+  xend = c(-2, 2, -3.2, -0.8, 0.8, 3.2), yend = c(2, 2, 1, 1, 1, 1),
+  etiquette = c("10 %", "90 %", "Se\n88,5 %", "1 − Se\n11,5 %", "1 − Sp\n11,0 %", "Sp\n89,0 %"),
+  cote = c(-1, 1, -1, 1, -1, 1)
+)
+ggplot() +
+  geom_segment(data = branches, aes(x, y - 0.18, xend = xend, yend = yend + 0.25),
+               colour = "grey50", linewidth = 0.6) +
+  geom_label(data = branches, aes((x + xend) / 2, (y + yend) / 2 + 0.03, label = etiquette),
+             size = 3.4, colour = "grey20", fill = "white", label.size = 0, lineheight = 0.9) +
+  geom_segment(aes(x = c(-3.2, 0.8), y = c(0.72, 0.72), xend = c(-0.6, 0.6), yend = c(0.25, 0.25)),
+               colour = "grey35", linewidth = 0.6, linetype = "dashed") +
+  geom_label(data = noeuds, aes(x, y, label = texte, fill = fond, colour = encre),
+             size = 3.6, label.size = 0, label.padding = unit(0.35, "lines"), lineheight = 0.95) +
+  annotate("label", x = 0, y = 0.05, size = 3.8, label.size = 0.4, fill = "white",
+           label = paste0("Résultats positifs : ", e$vp, " + ", e$fp, " = ", e$vp + e$fp,
+                          "\ndont ", e$vp, " malades  →  VPP = ", e$vp, " / ", e$vp + e$fp,
+                          " ≈ ", fr_pct(e$vp / (e$vp + e$fp), 0))) +
+  scale_fill_identity() + scale_colour_identity() +
+  coord_cartesian(xlim = c(-3.8, 3.8), ylim = c(-0.2, 3.2)) +
+  theme_void()
+```
+
+Les effectifs arrondis donnent $89 / 188$, soit environ 47 %. L'application affiche 47,2 %, calculé avant l'arrondi des effectifs : **moins d'un résultat positif sur deux correspond à un malade**. La section *Le point au seuil 0,50 : la leçon principale*, dans l'onglet *Courbe précision-rappel*, présente ce même raisonnement sous forme de tableau (@fig-pr-lecon). Les cases du tableau reprennent les quatre feuilles de l'arbre.
+
+![La section *Le point au seuil 0,50 : la leçon principale* de l'onglet *Courbe précision-rappel*, réglages de départ. Le tableau donne les mêmes effectifs que l'arbre de la @fig-arbre.](images/fig-pr-lecon.png){#fig-pr-lecon fig-alt="Panneau d'interprétation de l'onglet Courbe précision-rappel. La section Le point au seuil 0,50 est ouverte. Elle indique un rappel de 88,5 % et une précision de 47,2 %, puis un tableau pour 1 000 personnes : malades, 89 test positif et 11 test négatif ; non-malades, 99 test positif et 801 test négatif ; total des positifs 188."}
+
+Comment un test qui se trompe sur seulement 11 % des non-malades peut-il produire plus de fausses alertes que de vrais cas ? Parce que ces 11 % s'appliquent à 900 personnes, alors que les 88,5 % de réussite ne s'appliquent qu'à 100 malades. Un petit taux d'erreur appliqué à un grand groupe l'emporte sur un grand taux de réussite appliqué à un petit groupe.
+
+## La formule de Bayes {#sec-bayes}
+
+Le raisonnement précédent se résume en une formule. En notant $p$ la prévalence :
+
+$$
+\text{VPP} = \frac{p \cdot \text{Se}}{p \cdot \text{Se} + (1 - p)(1 - \text{Sp})}, \qquad
+\text{VPN} = \frac{(1 - p) \cdot \text{Sp}}{(1 - p) \cdot \text{Sp} + p \,(1 - \text{Se})}.
+$$ {#eq-bayes}
+
+Au numérateur de la VPP figure la proportion de la population qui est malade et positive ; au dénominateur, la proportion totale de positifs, malades ou non. C'est une application directe du **théorème de Bayes**, qui relie la probabilité d'un résultat chez les malades (la sensibilité) à la probabilité d'être malade compte tenu du résultat (la VPP).
+
+Le @tbl-vpp-prevalence montre l'effet de la prévalence au seuil 0,50, avec un test dont la sensibilité et la spécificité restent fixes.
+
+| Prévalence | VPP | VPN |
+|:--:|:--:|:--:|
+| 1 % | 7,5 % | 99,9 % |
+| 5 % | 29,7 % | 99,3 % |
+| 10 % | 47,2 % | 98,6 % |
+| 20 % | 66,8 % | 96,9 % |
+| 40 % | 84,3 % | 92,1 % |
+| 50 % | 88,9 % | 88,6 % |
+
+: Valeurs prédictives au seuil 0,50 selon la prévalence (scénario *Excellent* : Se = 88,5 %, Sp = 89,0 %). {#tbl-vpp-prevalence}
+
+La @fig-vpp-prevalence trace les mêmes calculs pour toutes les prévalences de 0,5 % à 60 %. Les points correspondent aux lignes du tableau.
+
+```{r}
+#| label: fig-vpp-prevalence
+#| fig-cap: "Valeurs prédictives selon la prévalence, pour un test dont la sensibilité (88,5 %) et la spécificité (89,0 %) ne changent pas (scénario *Excellent*, seuil 0,50). Le trait tireté marque 50 % : sous ce trait, un résultat positif désigne plus souvent une personne saine qu'une personne malade."
+#| fig-alt: "Deux courbes en fonction de la prévalence, de 0 à 60 %. La courbe rose de la VPP part de presque 0 et monte vite : 7,5 % à 1 % de prévalence, 29,7 % à 5 %, 47,2 % à 10 %, 66,8 % à 20 %, 84,3 % à 40 %. Elle franchit 50 % vers 11 ou 12 % de prévalence. La courbe verte de la VPN reste proche de 100 % et ne descend qu'à 88,6 % à 50 % de prévalence."
+prev <- seq(0.005, 0.60, by = 0.0025)
+vp <- function(p) p * se0 / (p * se0 + (1 - p) * (1 - sp0))
+vn <- function(p) (1 - p) * sp0 / ((1 - p) * sp0 + p * (1 - se0))
+courbes <- bind_rows(tibble(p = prev, v = vp(prev), serie = "VPP"),
+                     tibble(p = prev, v = vn(prev), serie = "VPN"))
+pts <- tibble(p = c(0.01, 0.05, 0.10, 0.20, 0.40, 0.50)) %>%
+  mutate(v = vp(p), hj = ifelse(p == 0.50, 1.1, -0.15), vj = ifelse(p == 0.50, -0.9, 1.3))
+ggplot(courbes, aes(p, v, colour = serie)) +
+  geom_hline(yintercept = 0.5, linetype = "dashed", colour = "grey45") +
+  geom_line(linewidth = 1.1) +
+  geom_point(data = pts, aes(p, v), colour = pal$vpp, size = 2.6, inherit.aes = FALSE) +
+  geom_text(data = pts, aes(p, v, label = fr_pct(v), hjust = hj, vjust = vj), colour = pal$vpp,
+            size = 3.3, inherit.aes = FALSE) +
+  scale_colour_manual(values = c(VPP = pal$vpp, VPN = pal$vpn), breaks = c("VPP", "VPN"), name = NULL) +
+  scale_x_continuous(labels = axe_pct, breaks = seq(0, 0.6, 0.1)) +
+  scale_y_continuous(labels = axe_pct, limits = c(0, 1)) +
+  labs(x = "Prévalence", y = "Valeur prédictive")
+```
+
+Deux tendances se dégagent. Quand la maladie devient rare, la VPP s'effondre : à 1 % de prévalence, plus de 92 positifs sur 100 sont de fausses alertes. À l'inverse, la VPN se rapproche de 100 % : un résultat négatif devient très rassurant, simplement parce que presque tout le monde est sain. Le même test, avec la même sensibilité et la même spécificité, n'a donc pas la même valeur clinique dans un dispensaire de zone d'endémie et dans un dépistage de masse en population générale.
+
+## Les valeurs prédictives selon le seuil {#sec-vp-seuil}
+
+Revenez à l'onglet *Sensibilité et spécificité* et cochez la case *Afficher les valeurs prédictives (VPP, VPN) à la prévalence choisie*. Deux courbes en tirets s'ajoutent : la VPP en rose et la VPN en vert (@fig-sesp-pv). La @fig-vpp-prevalence faisait varier la prévalence à seuil fixe ; ce graphique fait l'inverse : il fixe la prévalence et fait varier le seuil.
+
+![L'onglet *Sensibilité et spécificité* avec les valeurs prédictives, prévalence de 10 %.](images/fig-sesp-pv.png){#fig-sesp-pv fig-alt="Graphique de l'onglet Sensibilité et spécificité avec quatre courbes : sensibilité (orange), spécificité (bleu), VPP (rose, tiretée) et VPN (verte, tiretée). La VPP part de 10 % au seuil 0 et monte, irrégulière, vers la droite ; la VPN reste près de 100 % et baisse lentement à droite."}
+
+Quand le seuil monte, la VPP augmente en général : les personnes qui restent positives sont des cas de plus en plus nets, et les fausses alertes se raréfient. La VPN diminue, car davantage de malades passent du côté négatif. La section *Les valeurs prédictives selon le seuil* de l'interprétation donne un repère utile : à 10 % de prévalence, il faut un seuil d'au moins **0,52** pour que la VPP atteigne 50 %, c'est-à-dire pour qu'un résultat positif désigne plus souvent un malade qu'une personne saine.
+
+Vers la droite, la courbe de VPP devient irrégulière. Il ne reste alors que quelques positifs, et chacun, malade ou non, fait varier la proportion de façon visible.
+
+::: {.callout-note title="À faire dans l'application"}
+Faites passer la prévalence de 10 % à 40 % en observant l'onglet (@fig-sesp-pv-p40). Les courbes orange et bleue ne bougent pas ; les courbes rose et verte se déplacent. La VPP monte nettement, la VPN descend. C'est toute la leçon de ce chapitre, sur un seul graphique : la prévalence n'affecte pas le test, mais elle change ce que vaut son résultat.
+:::
+
+![Le même onglet avec une prévalence de 40 % : sensibilité et spécificité inchangées, valeurs prédictives déplacées.](images/fig-sesp-pv-p40.png){#fig-sesp-pv-p40 fig-alt="Le même graphique à 40 % de prévalence. Les courbes orange et bleue sont identiques à la figure précédente. La courbe rose de la VPP part maintenant de 40 % au seuil 0 et monte plus haut ; la courbe verte de la VPN descend jusqu'à 60 % à droite."}
+
+## Pourquoi on confirme les résultats positifs {#sec-confirmation}
+
+Le raisonnement bayésien explique une pratique courante : faire suivre un test de dépistage positif d'un second test, dit de confirmation. Parmi les personnes positives au premier test, la proportion de malades n'est plus de 10 %, mais de 47 % dans notre exemple. Le second test s'applique donc à une population où la « prévalence » est beaucoup plus élevée, et sa VPP y est bien meilleure.
+
+Faisons le calcul avec les fréquences naturelles. Supposons que le second test ait la même sensibilité et la même spécificité que le premier, et qu'il se trompe indépendamment de lui. On l'applique aux 188 personnes positives, dont 89 malades et 99 non-malades :
+
+- parmi les 89 malades, il en détecte 88,5 %, soit environ 79 ;
+- parmi les 99 non-malades, il en déclare positifs à tort 11 %, soit environ 11 ;
+- sa VPP vaut donc environ $79 / (79 + 11) = 79/90 \approx 88\ \%$, contre 47 % pour le premier test.
+
+Le même test, appliqué à une population plus « riche » en malades, devient bien plus fiable. Le premier test sert à concentrer les malades ; le second à trancher. En pratique, le second test est souvent un examen différent et plus spécifique, ce qui renforce encore l'effet.
+
+::: {.callout-warning title="Erreurs fréquentes"}
+| Erreur | Pourquoi c'est faux | Correction |
+|:--|:--|:--|
+| Dire « le test est sensible à 88 %, donc un positif a 88 % de chances d'être malade ». | C'est confondre $P(\text{positif} \mid \text{malade})$ et $P(\text{malade} \mid \text{positif})$. | La seconde est la VPP ; elle se calcule avec la prévalence (@eq-bayes). |
+| Ignorer la prévalence quand on interprète un résultat. | C'est l'**oubli du taux de base** : quand la maladie est rare, la plupart des positifs sont des faux positifs. | Raisonner sur 1 000 personnes, en commençant par la prévalence. |
+| Transposer la VPP d'une étude à une autre population. | La VPP dépend de la prévalence ; elle change d'une population à l'autre. | Transposer la sensibilité et la spécificité, puis recalculer les valeurs prédictives. |
+| Croire qu'un résultat négatif est peu informatif parce que la VPP est faible. | VPP et VPN varient en sens contraires avec la prévalence. | Quand la maladie est rare, la VPN est souvent excellente. |
+:::
+
+## Exercices {#sec-ex-vp}
+
+1. **(Calcul)** Un test a une sensibilité de 90 % et une spécificité de 95 %. Il est utilisé dans une population où la prévalence est de 2 %. En raisonnant sur 10 000 personnes, calculez la VPP et la VPN.
+
+2. **(App)** Avec les réglages de départ (seuil 0,50), cherchez la plus petite prévalence pour laquelle la VPP atteint 50 %.
+
+3. **(App)** Revenez à 10 % de prévalence. Réglez le seuil à 0,52, la valeur à partir de laquelle la VPP dépasse 50 %. Que deviennent la sensibilité et le nombre de malades manqués pour 1 000 personnes, par rapport au seuil 0,50 ?
+
+4. **(Calcul)** Vérifiez par la formule de Bayes (@eq-bayes) la VPP de 7,5 % du @tbl-vpp-prevalence, pour une prévalence de 1 %.
+
+5. **(Réflexion)** Un dépistage est proposé à toute une population, où la maladie est rare. Un journaliste écrit que le test « se trompe une fois sur deux ». En quoi a-t-il à la fois raison et tort ?
+
+## Quiz {#sec-quiz-vp}
+
+**Question 1.** La valeur prédictive positive est :
+
+a) la proportion de positifs parmi les malades ;
+b) la proportion de malades parmi les positifs ;
+c) la proportion de malades dans la population.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** La VPP part des personnes déclarées positives. La proposition a) décrit la sensibilité, la proposition c) la prévalence.
+:::
+
+**Question 2.** On applique le même test, au même seuil, dans une population où la prévalence est plus faible. La VPP :
+
+a) augmente ;
+b) diminue ;
+c) ne change pas.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Il y a moins de malades à détecter et davantage de non-malades susceptibles de produire des fausses alertes.
+:::
+
+**Question 3.** Pourquoi la VPN est-elle très élevée quand la maladie est rare ?
+
+a) Parce que la spécificité augmente avec la rareté de la maladie.
+b) Parce que presque tous les négatifs sont des personnes saines, la plupart des gens l'étant.
+c) Parce que la sensibilité vaut alors 100 %.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** La sensibilité et la spécificité ne dépendent pas de la prévalence. Ce qui change, c'est la composition de la population : avec peu de malades, peu de malades peuvent se retrouver parmi les négatifs.
+:::
+
+**Question 4.** Dans l'onglet *Sensibilité et spécificité*, on fait varier la prévalence. Quelles courbes bougent ?
+
+a) Toutes les quatre.
+b) Seulement la sensibilité et la spécificité.
+c) Seulement la VPP et la VPN.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**c)** Seules les valeurs prédictives dépendent de la prévalence.
+:::

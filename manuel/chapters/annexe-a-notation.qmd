@@ -1,0 +1,106 @@
+# Notation et formules {#sec-annexe-notation}
+
+Cette annexe rassemble la notation et les formules utilisées dans le manuel.
+
+## Notation {#sec-notation}
+
+| Symbole | Signification |
+|:--|:--|
+| $t$ | seuil de décision : un résultat est positif si le score est au moins égal à $t$ |
+| VP, FN | vrais positifs, faux négatifs (parmi les malades) |
+| FP, VN | faux positifs, vrais négatifs (parmi les non-malades) |
+| $n_1$, $n_0$ | nombre de malades et de non-malades dans l'échantillon d'étude |
+| $p$ | prévalence : proportion de malades dans la population visée |
+| Se | sensibilité, ou rappel |
+| Sp | spécificité |
+| FPR | taux de faux positifs, $1 - \text{Sp}$ |
+| VPP | valeur prédictive positive, ou précision |
+| VPN | valeur prédictive négative |
+| $J$ | indice de Youden |
+| AUC | aire sous la courbe ROC |
+| $C_{FP}$, $C_{FN}$ | coût d'un faux positif, coût d'un faux négatif |
+| $R$ | ratio de coûts, $C_{FN} / C_{FP}$ |
+| $m$ | pente des droites d'iso-coût |
+
+: Notation du manuel. {#tbl-notation}
+
+## Les quatre issues {#sec-formules-issues}
+
+| | Test positif | Test négatif | Total |
+|:--|:--:|:--:|:--:|
+| Malade | VP | FN | VP + FN |
+| Non malade | FP | VN | FP + VN |
+| Total | VP + FP | FN + VN | |
+
+: Le tableau des quatre issues. {#tbl-annexe-issues}
+
+## Taux calculés dans un seul groupe {#sec-formules-taux}
+
+Ils ne dépendent pas de la prévalence.
+
+$$
+\text{Se} = \frac{\text{VP}}{\text{VP} + \text{FN}}, \qquad
+\text{Sp} = \frac{\text{VN}}{\text{VN} + \text{FP}}, \qquad
+\text{FPR} = 1 - \text{Sp} = \frac{\text{FP}}{\text{FP} + \text{VN}}.
+$$
+
+$$
+J = \text{Se} + \text{Sp} - 1 = \text{Se} - \text{FPR}.
+$$
+
+## Valeurs prédictives {#sec-formules-vp}
+
+Elles dépendent de la prévalence.
+
+$$
+\text{VPP} = \frac{\text{VP}}{\text{VP} + \text{FP}} = \frac{p \cdot \text{Se}}{p \cdot \text{Se} + (1-p)(1-\text{Sp})},
+$$
+
+$$
+\text{VPN} = \frac{\text{VN}}{\text{VN} + \text{FN}} = \frac{(1-p) \cdot \text{Sp}}{(1-p) \cdot \text{Sp} + p\,(1-\text{Se})}.
+$$
+
+**Effectifs attendus pour $N$ personnes dépistées :**
+
+$$
+\text{VP} = N p \,\text{Se}, \quad \text{FN} = N p\,(1-\text{Se}), \quad \text{FP} = N (1-p)(1-\text{Sp}), \quad \text{VN} = N (1-p)\,\text{Sp}.
+$$
+
+## Courbes {#sec-formules-courbes}
+
+- **Courbe ROC :** l'ensemble des points $\big(\text{FPR}(t),\ \text{Se}(t)\big)$ pour tous les seuils $t$.
+- **Courbe précision-rappel :** l'ensemble des points $\big(\text{Se}(t),\ \text{VPP}(t)\big)$ pour tous les seuils $t$, à une prévalence $p$ donnée. Au rappel 1, la précision vaut $p$.
+
+**AUC, interprétation probabiliste.** Pour un malade et un non-malade tirés au hasard, de scores $S_1$ et $S_0$ :
+
+$$
+\text{AUC} = P(S_1 > S_0) + \tfrac{1}{2}\, P(S_1 = S_0).
+$$
+
+Estimée sur un échantillon, c'est la proportion des $n_1 \times n_0$ paires (malade, non-malade) correctement ordonnées, les ex aequo comptant pour moitié.
+
+## Coûts {#sec-formules-couts}
+
+**Coût attendu pour 1 000 personnes** (en unités de $C_{FP}$) :
+
+$$
+\text{Coût}(t) = 1\,000 \left[ (1-p)\,\text{FPR}(t) + p\,R\,\big(1 - \text{Se}(t)\big) \right].
+$$
+
+**Valeurs aux extrémités :** au seuil 0, $\text{Coût} = 1\,000\,(1-p)$ ; au seuil 1, $\text{Coût} = 1\,000\,p\,R$.
+
+**Pente des droites d'iso-coût :**
+
+$$
+m = \frac{1-p}{p} \times \frac{C_{FP}}{C_{FN}} = \frac{1-p}{p} \times \frac{1}{R}.
+$$
+
+**Seuil de coût minimal :** le seuil dont le point ROC minimise le coût attendu. Géométriquement, une droite d'iso-coût de pente $m$ soutient la ROC, ou rigoureusement son enveloppe convexe, au meilleur point. Pour une courbe lisse, on abaisse le seuil tant que $\Delta \text{Se} / \Delta \text{FPR} > m$; dans l'application, le minimum est choisi sur la grille des seuils.
+
+**Cas particulier de Youden :** $m = 1$, soit $p \times C_{FN} = (1-p) \times C_{FP}$, ou encore $R = (1-p)/p$.
+
+## Incertitude {#sec-formules-incertitude}
+
+**Intervalle bootstrap percentile à 95 % de l'AUC :** on rééchantillonne avec remise $n_1$ malades et $n_0$ non-malades, on recalcule l'AUC, on répète $B$ fois (ici $B = 1\,000$), et l'on retient les 2,5^e^ et 97,5^e^ percentiles des valeurs obtenues.
+
+**Règle approximative :** la largeur de l'intervalle est proportionnelle à $1/\sqrt{n}$.

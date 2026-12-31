@@ -1,0 +1,205 @@
+# Le problème du dépistage {#sec-depistage}
+
+```{r}
+#| label: setup-ch01
+#| include: false
+#| cache: false
+source("../_common.R")
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez en mesure de :
+
+- distinguer le **score** produit par un test du **résultat** positif ou négatif, qui dépend d'un seuil ;
+- nommer et reconnaître les quatre issues possibles d'un dépistage : vrais positifs, faux négatifs, faux positifs et vrais négatifs ;
+- lire l'histogramme de l'application et y repérer chacune des quatre issues ;
+- expliquer pourquoi le chevauchement des distributions rend tout seuil imparfait ;
+- distinguer l'échantillon d'étude de la population où le test sera utilisé.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Un test ne tranche pas : il attribue un score, et c'est le seuil de décision qui transforme ce score en verdict. Parce que les scores des malades et des non-malades se chevauchent, aucun seuil n'évite toutes les erreurs. Déplacer le seuil ne supprime pas les erreurs, il les échange : moins de malades manqués contre plus de fausses alertes, ou l'inverse.
+:::
+
+## Un score, pas un verdict {#sec-score}
+
+Imaginons un test de dépistage qui attribue à chaque personne un **score** compris entre 0 et 1. Plus le score est élevé, plus le test classe la personne du côté des malades. Ce score peut provenir d'une mesure biologique (une concentration sanguine, par exemple), d'un questionnaire ou d'un modèle statistique qui combine plusieurs informations. Il ne faut pas le confondre automatiquement avec une probabilité : pour cela, le score devrait en plus être **calibré**. Dans tous les cas, le score lui-même n'est pas une réponse à la question « cette personne est-elle malade ? ».
+
+Pour juger le test, il faut connaître la vérité. Celle-ci est établie par un **examen de référence**, parfois appelé étalon-or : un examen plus coûteux, plus long ou plus invasif, mais considéré comme fiable. L'évaluation d'un test de dépistage consiste à comparer, pour un ensemble de personnes, le score du test au statut réel établi par l'examen de référence.
+
+## Le seuil de décision {#sec-seuil}
+
+Pour passer du score au verdict, on fixe un **seuil de décision**. Une personne est déclarée **positive** si son score atteint ou dépasse le seuil, et **négative** sinon :
+
+$$
+\text{résultat} =
+\begin{cases}
+\text{positif} & \text{si score} \geq \text{seuil,} \\
+\text{négatif} & \text{si score} < \text{seuil.}
+\end{cases}
+$$
+
+Le seuil n'est pas une propriété du test. C'est une décision prise par celui ou celle qui utilise le test, et le même test peut être employé avec des seuils différents selon le contexte. Toute la suite de ce manuel porte, au fond, sur une seule question : comment choisir ce seuil de façon défendable ?
+
+## Les quatre issues possibles {#sec-quatre-issues}
+
+En croisant le résultat du test et le statut réel, on obtient quatre issues (@tbl-quatre-issues).
+
+| | **Test positif** | **Test négatif** |
+|:--|:--|:--|
+| **Malade** | Vrai positif (VP) | Faux négatif (FN) : un malade manqué |
+| **Non malade** | Faux positif (FP) : une fausse alerte | Vrai négatif (VN) |
+
+: Les quatre issues d'un dépistage. {#tbl-quatre-issues}
+
+Les deux erreurs n'ont pas les mêmes conséquences. Un **faux négatif** laisse repartir une personne malade sans traitement : sa maladie peut progresser, et dans le cas d'une maladie infectieuse, elle peut la transmettre. Un **faux positif** inquiète une personne saine et l'expose à des examens complémentaires, parfois à un traitement inutile. Selon la maladie et le contexte, l'une ou l'autre erreur peut être la plus grave ; nous y reviendrons longuement au @sec-couts.
+
+## Lire l'histogramme de l'application {#sec-histogramme}
+
+Ouvrez l'application avec ses réglages de départ. L'histogramme du haut, intitulé *Scores du test selon le diagnostic de référence*, montre la distribution des scores dans les deux groupes (@fig-histogramme).
+
+![L'histogramme en miroir, avec les réglages de départ (scénario *Excellent*, seuil 0,50). Les malades sont au-dessus de l'axe, les non-malades en dessous.](images/fig-histogramme.png){#fig-histogramme fig-alt="Histogramme en miroir. Au-dessus de l'axe, les barres orange des malades, pâles à gauche du trait vertical placé à 0,50 et foncées à droite. Au-dessous, les barres bleues des non-malades, pâles à gauche et foncées à droite. La légende nomme les quatre couleurs : vrais positifs, faux négatifs, faux positifs, vrais négatifs."}
+
+Trois conventions guident la lecture :
+
+- **La position verticale** sépare les groupes : les malades sont au-dessus de l'axe horizontal, les non-malades en dessous. Les deux groupes se lisent ainsi sans se masquer.
+- **La teinte** indique le statut réel : orange pour les malades, bleu pour les non-malades.
+- **La nuance** indique le résultat du test : foncée à droite du seuil (test positif), pâle à gauche (test négatif).
+
+Les quatre issues apparaissent donc directement. Les barres orange foncé sont les vrais positifs, les barres orange pâle les faux négatifs, les barres bleu foncé les faux positifs et les barres bleu pâle les vrais négatifs. Le trait vertical noir marque le seuil, et les mentions *Test négatif* et *Test positif* rappellent de quel côté se trouve chaque résultat. Les noms des groupes (*Malades*, *Non malades*) s'inscrivent dans les coins, du côté opposé au seuil pour ne pas gêner la lecture.
+
+Un détail de lecture : sous l'axe, les graduations de l'axe vertical sont positives (50, 100). Les barres des non-malades sont simplement dessinées vers le bas ; une barre qui descend jusqu'à 50 représente 50 personnes.
+
+::: {.callout-note title="À faire dans l'application"}
+Laissez la règle sur *Choix manuel* et déplacez le curseur *Seuil de décision* de 0,50 à 0,30, puis à 0,70 (@fig-hist-deplacer). Observez comment les couleurs basculent : en abaissant le seuil, des barres orange pâle deviennent orange foncé (des malades sont récupérés), mais des barres bleu pâle deviennent bleu foncé (des fausses alertes apparaissent). En le relevant, c'est l'inverse.
+:::
+
+::: {#fig-hist-deplacer layout-ncol=2}
+![Seuil 0,30 : presque tous les malades sont du côté positif, mais beaucoup de non-malades aussi.](images/fig-hist-seuil-03.png){#fig-ch1-seuil-03 fig-alt="Histogramme au seuil 0,30. Le trait vertical est à gauche ; presque toutes les barres orange sont foncées et une grande partie des barres bleues aussi."}
+
+![Seuil 0,70 : les fausses alertes deviennent rares, mais un tiers des malades passe du côté négatif.](images/fig-hist-seuil-07.png){#fig-ch1-seuil-07 fig-alt="Histogramme au seuil 0,70. Le trait vertical est à droite ; presque toutes les barres bleues sont pâles, mais de nombreuses barres orange sont pâles elles aussi."}
+
+Le même échantillon à deux seuils. Seul le trait vertical a bougé ; ce qui change, c'est la couleur des barres, c'est-à-dire l'issue attribuée à chaque personne.
+:::
+
+Le tableau *Conséquences du seuil choisi* traduit ces basculements en nombres de personnes. Pour 1 000 personnes, à une prévalence de 10 % (nous y reviendrons à la @sec-echantillon-population), le seuil 0,30 manque 3 malades sur 100 mais déclenche 356 fausses alertes. Le seuil 0,70 ne déclenche que 16 fausses alertes, mais manque 34 malades. Aucun des deux n'est « meilleur » en soi : chacun choisit ses erreurs.
+
+## Le chevauchement, source de tous les compromis {#sec-chevauchement}
+
+Si tous les malades avaient des scores plus élevés que tous les non-malades, il suffirait de placer le seuil entre les deux groupes : le test ne commettrait aucune erreur. En pratique, les distributions se chevauchent. Certains malades ont des scores bas, certaines personnes saines des scores élevés, et dans la zone de chevauchement, aucun seuil ne peut classer tout le monde correctement.
+
+L'importance de ce chevauchement définit le **pouvoir discriminant** du test. L'application propose quatre scénarios, sous *Pouvoir discriminant du modèle* dans la barre latérale (en *Exploration libre*). La @fig-hist-scenarios compare deux d'entre eux.
+
+::: {#fig-hist-scenarios layout-ncol=2}
+![Scénario *Aucun (hasard)* : les deux distributions sont identiques.](images/fig-hist-hasard.png){#fig-hist-hasard fig-alt="Histogramme du scénario Aucun (hasard) : les barres des malades, au-dessus de l'axe, ont la même forme que celles des non-malades, au-dessous."}
+
+![Scénario *Moyen* : les distributions se décalent, mais se chevauchent largement.](images/fig-hist-moyen.png){#fig-hist-moyen fig-alt="Histogramme du scénario Moyen : les malades ont des scores centrés vers 0,5, les non-malades des scores plus bas ; les deux groupes occupent en grande partie la même zone."}
+
+Deux scénarios de pouvoir discriminant, au seuil 0,50.
+:::
+
+Dans le scénario *Aucun (hasard)*, le test attribue les mêmes scores aux malades et aux non-malades : il ne contient aucune information. Dans le scénario *Moyen*, les malades ont en moyenne des scores plus élevés, mais une large zone de chevauchement subsiste. Dans le scénario *Excellent*, celui des réglages de départ, les distributions sont nettement séparées, et le chevauchement se limite à la région centrale.
+
+Les histogrammes de l'application sont des échantillons ; ils comportent donc des irrégularités dues au hasard. La @fig-chevauchement trace plutôt les lois dont l'application tire les scores, sous forme de courbes lisses. On y voit les quatre scénarios d'un coup. Une courbe lisse se lit comme un histogramme aux barres infiniment fines : là où elle est haute, beaucoup de personnes ont ce score ; là où elle est basse, peu. L'axe vertical, la densité, n'a pas besoin d'être lu en chiffres : seule la hauteur relative des courbes compte. Une courbe lisse se lit comme un histogramme aux barres infiniment fines : là où elle est haute, beaucoup de personnes ont ce score ; là où elle est basse, peu. L'axe vertical, la densité, n'a pas besoin d'être lu en chiffres : seule la hauteur relative des courbes compte.
+
+```{r}
+#| label: fig-chevauchement
+#| fig-cap: "Les lois des scores dans les quatre scénarios de l'application. Courbe orange : malades ; courbe bleue : non-malades (dans le scénario *Aucun (hasard)*, les deux courbes sont confondues). La surface grise est la partie commune aux deux courbes : ce sont les scores que l'on rencontre aussi bien chez les malades que chez les non-malades. Plus elle est grande, plus le test confond les deux groupes."
+#| fig-alt: "Quatre petits graphiques. Dans chacun, une courbe bleue identique pour les non-malades, concentrée vers 0,2, et une courbe orange pour les malades. Aucun (hasard) : les deux courbes se superposent, toute la surface est grise (100 %). Faible : la courbe orange est un peu décalée vers la droite (76 % de surface commune). Moyen : la courbe orange est centrée sur 0,5 (56 %). Excellent : la courbe orange monte vers 1 (24 %)."
+#| fig-height: 5
+x <- seq(0.001, 0.999, length.out = 500)
+dens <- bind_rows(lapply(names(scenarios), function(nm) {
+  dm <- scenarios[[nm]]$d_malades(x); ds <- d_sains(x)
+  commun <- integrate(function(u) pmin(scenarios[[nm]]$d_malades(u), d_sains(u)),
+                      0, 1, subdivisions = 2000)$value
+  tibble(scenario = paste0(scenarios[[nm]]$nom, " : ", fr_pct(commun, 0), " en commun"),
+         x = x, malades = dm, sains = ds, commun = pmin(dm, ds))
+})) %>% mutate(scenario = factor(scenario, levels = unique(scenario)))
+
+ggplot(dens, aes(x)) +
+  geom_area(aes(y = commun), fill = "grey75") +
+  geom_line(aes(y = sains, colour = "Non-malades"), linewidth = 1) +
+  geom_line(aes(y = malades, colour = "Malades"), linewidth = 1) +
+  facet_wrap(~ scenario, ncol = 2) +
+  scale_colour_manual(values = c("Malades" = pal$malades, "Non-malades" = pal$sains), name = NULL) +
+  scale_x_continuous(breaks = c(0, 0.25, 0.5, 0.75, 1), labels = axe_virgule) +
+  coord_cartesian(ylim = c(0, 3.2)) +
+  labs(x = "Score fourni par le test", y = "Densité")
+```
+
+Le pourcentage de surface commune donne une idée concrète du chevauchement. Dans le scénario *Aucun (hasard)*, les deux courbes sont identiques : 100 % de leur surface est commune, et aucun seuil ne peut séparer les groupes. Dans le scénario *Excellent*, il ne reste que 24 % de surface commune, située pour l'essentiel entre 0,3 et 0,7, de part et d'autre du point où les deux courbes se croisent (vers 0,52) : c'est dans cette zone que le test hésite. Ailleurs, un score très bas désigne presque sûrement un non-malade, et un score très élevé presque sûrement un malade. Le @sec-auc proposera une mesure plus utilisée du pouvoir discriminant, l'aire sous la courbe ROC ; elle va dans le même sens.
+
+Quel que soit le scénario, un principe demeure : **déplacer le seuil échange un type d'erreur contre l'autre**. Le chevauchement fixe le prix de cet échange. Plus il est grand, plus chaque malade récupéré coûte cher en fausses alertes.
+
+## De l'échantillon à la population {#sec-echantillon-population}
+
+L'histogramme montre l'**échantillon d'étude**. Avec les réglages de départ, il compte 1 000 malades et 1 000 non-malades, une proportion de malades de 50 %. Cette répartition est typique des études d'évaluation de tests : on recrute séparément un groupe de malades et un groupe de non-malades, en nombre suffisant dans chacun.
+
+Mais la population où le test sera utilisé n'a presque jamais 50 % de malades. La proportion de malades dans cette population s'appelle la **prévalence**. Le tableau *Conséquences du seuil choisi*, à droite de l'histogramme, transpose les résultats de l'échantillon à 1 000 personnes dépistées dans une population de prévalence donnée, réglée par le curseur *Prévalence de l'événement (%)* (@fig-tableau-decision).
+
+![Le tableau des effectifs attendus pour 1 000 personnes dépistées, avec une prévalence de 10 % et un seuil de 0,50. Sous le tableau, une phrase donne la sensibilité, la spécificité et les valeurs prédictives à ce seuil.](images/fig-tableau-decision.png){#fig-tableau-decision fig-alt="Bloc Conséquences du seuil choisi. Le critère est le choix manuel. Le tableau compte, pour 1 000 personnes à 10 % de prévalence : 89 vrais positifs, 99 faux positifs, 11 faux négatifs et 801 vrais négatifs. La phrase dessous indique une sensibilité de 88,5 %, une spécificité de 89,0 %, une valeur prédictive positive de 47,2 % et une valeur prédictive négative de 98,6 %."}
+
+Avec une prévalence de 10 %, sur 1 000 personnes, 100 sont malades et 900 ne le sont pas. Au seuil 0,50, le tableau indique 89 vrais positifs, 11 faux négatifs, 99 faux positifs et 801 vrais négatifs. Comment passe-t-on des 1 000 malades de l'échantillon à ces nombres ? On applique les proportions observées dans l'échantillon à la population visée : le test détecte 88,5 % des malades de l'échantillon, donc il en détecterait environ 89 sur 100 ; il déclare positifs 11 % des non-malades de l'échantillon, donc environ 99 sur 900. Le @sec-sensibilite-specificite donne un nom à ces deux proportions. Retenez dès maintenant un fait qui sera au cœur du @sec-valeurs-predictives : il y a ici **plus de faux positifs (99) que de vrais positifs (89)**, alors même que le test est excellent.
+
+::: {.callout-warning title="Erreurs fréquentes"}
+| Erreur | Pourquoi c'est faux | Correction |
+|:--|:--|:--|
+| Croire que le test « dit » si la personne est malade. | Le test donne un score ; le verdict dépend d'un seuil choisi par l'utilisateur. | Toujours préciser à quel seuil un résultat a été obtenu. |
+| Penser qu'un bon seuil supprime les erreurs. | Tant que les distributions se chevauchent, tout seuil commet des erreurs. | Chercher le seuil qui produit les erreurs les plus acceptables. |
+| Confondre la proportion de malades de l'échantillon avec la prévalence. | L'échantillon d'étude est souvent construit à 50 % de malades ; la population, presque jamais. | Distinguer l'échantillon d'étude et la population visée. |
+| Traiter faux positifs et faux négatifs comme équivalents. | Leurs conséquences diffèrent selon la maladie et le contexte. | Se demander, pour chaque usage, laquelle des deux erreurs est la plus grave. |
+:::
+
+## Exercices {#sec-ex-depistage}
+
+1. **(App)** Avec les réglages de départ, réglez le seuil à 0,30, puis à 0,70. Pour chaque seuil, notez les quatre effectifs du tableau *Conséquences du seuil choisi*. Combien de malades récupère-t-on, et combien de fausses alertes ajoute-t-on, en passant de 0,70 à 0,30 ?
+
+2. **(Calcul)** Dans une étude, 200 malades et 200 non-malades passent un test. Au seuil retenu, le test déclare positifs 170 malades et 30 non-malades. Construisez le tableau des quatre issues.
+
+3. **(App)** Choisissez le scénario *Aucun (hasard)*. Décrivez l'histogramme. Existe-t-il un seuil qui réduit les faux positifs sans augmenter les faux négatifs ? Justifiez à partir de l'histogramme.
+
+4. **(Réflexion)** Un test de dépistage du VIH est toujours suivi, en cas de résultat positif, d'un test de confirmation plus spécifique. Laquelle des deux erreurs du test de dépistage vous paraît la plus grave dans ce dispositif ? Pourquoi ?
+
+5. **(Réflexion)** Une étude a évalué un test sur 300 malades et 300 non-malades. Un collègue en conclut que « dans la population, un résultat positif sur deux environ correspondra à un malade ». Quelle confusion commet-il ?
+
+## Quiz {#sec-quiz-depistage}
+
+**Question 1.** Le seuil de décision est :
+
+a) une propriété fixe du test, établie par son fabricant ;
+b) un choix de l'utilisateur, qui transforme un score en résultat positif ou négatif ;
+c) le score moyen des malades.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Le seuil est une décision. Le même test peut être utilisé avec des seuils différents selon le contexte, et c'est ce choix que les chapitres suivants apprennent à justifier.
+:::
+
+**Question 2.** Dans l'histogramme de l'application, une barre bleu foncé représente :
+
+a) des non-malades déclarés positifs, c'est-à-dire des faux positifs ;
+b) des malades déclarés positifs ;
+c) des non-malades déclarés négatifs.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**a)** La teinte bleue désigne les non-malades, et la nuance foncée un test positif : ce sont des fausses alertes.
+:::
+
+**Question 3.** Pourquoi aucun seuil ne peut-il éliminer toutes les erreurs dans le scénario *Moyen* ?
+
+a) Parce que l'échantillon est trop petit.
+b) Parce que les distributions des scores des deux groupes se chevauchent.
+c) Parce que la prévalence est de 10 %.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Dans la zone de chevauchement, des malades et des non-malades ont les mêmes scores ; un seuil ne peut pas les départager.
+:::
+
+**Question 4.** Avec une prévalence de 10 % et 1 000 personnes dépistées, combien de malades y a-t-il dans la population dépistée ?
+
+a) 500, comme dans l'échantillon d'étude ;
+b) 100 ;
+c) cela dépend du seuil.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** La prévalence fixe le nombre de malades : 10 % de 1 000, soit 100. Le seuil ne change pas qui est malade ; il change seulement qui est déclaré positif.
+:::

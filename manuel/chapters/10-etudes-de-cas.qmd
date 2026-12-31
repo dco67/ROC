@@ -1,0 +1,537 @@
+# Études de cas {#sec-etudes-de-cas}
+
+```{r}
+#| label: setup-ch10
+#| include: false
+#| cache: false
+source("../_common.R")
+ech_moyen <- simuler("moyen")
+tx_moyen <- taux(ech_moyen)
+roc_moyen <- roc_empirique(ech_moyen)
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez en mesure de :
+
+- traduire un contexte de dépistage en réglages de l'application : scénario, prévalence et ratio de coûts ;
+- comparer, pour un même contexte, les seuils proposés par les différentes règles ;
+- justifier le choix d'un seuil en vous appuyant sur les effectifs attendus, les valeurs prédictives et le coût ;
+- reconnaître une situation où le test apporte peu à la décision ;
+- appliquer une démarche complète, de la population visée au seuil retenu.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Le même modèle de classement peut appeler des seuils très différents selon l'usage qu'on en fait. Une maladie fréquente et grave pousse vers un seuil bas, qui détecte presque tous les cas ; une décision lourde pousse vers un seuil exigeant, qui évite les fausses alertes. Le raisonnement par les coûts rend ces arbitrages explicites et discutables, et révèle parfois qu'un modèle apporte moins qu'on ne le croyait.
+:::
+
+## Une démarche en six étapes {#sec-demarche}
+
+Les trois premiers cas, tous cliniques, suivent la même démarche, qui résume l'ensemble du manuel. La même démarche sera ensuite transposée à la criminologie, au marketing et à l'éducation.
+
+1. **Définir la population visée** et sa prévalence ; régler le curseur *Prévalence de l'événement (%)*.
+2. **Juger le pouvoir discriminant** du test : l'AUC, son intervalle de confiance, la forme de la courbe ROC.
+3. **Expliciter les conséquences des erreurs** et fixer un ratio de coûts plausible.
+4. **Trouver le seuil de coût minimal** et la zone presque optimale, avec la règle *Coût minimal*.
+5. **Vérifier les conséquences concrètes** au seuil retenu : effectifs pour 1 000 personnes, VPP et VPN.
+6. **Éprouver la robustesse** de la décision en faisant varier la prévalence et le ratio de coûts.
+
+::: {.callout-note title="Des contextes illustratifs"}
+Les contextes donnent du sens aux réglages, mais les prévalences et les ratios de coûts sont choisis pour l'exercice. Ils ne décrivent pas une situation réelle et ne constituent ni une recommandation clinique, ni une règle de décision opérationnelle.
+:::
+
+## Retrouver les chiffres dans l'application {#sec-reperer-cas-app}
+
+Les tableaux de ce chapitre ne sont pas des calculs séparés : ils sont tous produits par l'application, à partir d'un **échantillon de référence**. Pour éviter de chercher longtemps quel réglage explique quel chiffre, utilisez le menu *Exploration libre ou étude de cas*, en haut de la barre latérale (@fig-menu-cas).
+
+![Le menu *Exploration libre ou étude de cas*, cas 1 choisi. L'encadré *Repère* rappelle que les réglages sont fixés et indique par où commencer.](images/fig-menu-cas.png){#fig-menu-cas fig-alt="Haut de la barre latérale : rubrique 1. Choisir une activité, menu déroulant réglé sur Cas 1 — Paludisme, puis un encadré Repère : les réglages du modèle et l'échantillon de référence sont fixés pour reproduire le manuel ; choisissez Exploration libre pour les modifier ; commencez au seuil manuel de 0,50, puis choisissez chaque règle pour retrouver les lignes du tableau du cas 1." width="60%"}
+
+1. Choisissez le cas. L'application règle alors le scénario, la taille de l'échantillon (1 000 personnes par groupe), la prévalence et le ratio de coûts. Elle rétablit aussi les réglages du modèle et l’échantillon de référence. Ces réglages sont masqués pendant une étude de cas afin que les tableaux du manuel puissent être reproduits exactement. Choisissez Exploration libre pour les modifier.
+
+2. Le cas 1 s'ouvre au seuil manuel de 0,50 afin de comparer les règles ; les autres s'ouvrent directement sur la règle *Coût minimal*. Le tableau *Conséquences du seuil choisi* donne immédiatement Se, Sp, VPP, VPN et les quatre effectifs attendus pour 1 000 personnes. C'est la source des lignes « seuil 0,50 » des cas 1 et 3, et des bilans au seuil optimal des autres cas.
+3. Changez ensuite de règle dans *Comment choisir le seuil ?* lorsque le cas vous le demande. Le curseur se déplace; le même tableau fournit les nouvelles conséquences. Dans l'onglet *Sensibilité et spécificité*, le panneau inférieur donne le coût attendu et son losange marque le seuil de coût minimal. Dans l'onglet *Courbe ROC*, la droite d'iso-coût conduit au même point.
+
+Lorsque vous sélectionnez un cas non médical, l'application adapte aussi son vocabulaire : l'histogramme, le tableau des conséquences et les textes d'interprétation des onglets parlent de récidive, d'achat ou de réussite plutôt que de maladie (@fig-cas4-vocabulaire, plus loin). L'onglet *Glossaire*, lui, garde le vocabulaire médical, mais un encadré en tête donne la correspondance des termes. Les calculs — sensibilité, spécificité, VPP, rappel et coût attendu — restent exactement les mêmes ; seules les conséquences concrètes et les mots qui les décrivent changent.
+
+::: {.callout-tip title="Un chiffre, une provenance"}
+Pour chaque résultat, posez trois questions : **avec quels réglages?** (barre latérale), **à quel seuil?** (curseur et règle choisie), **où le lire?** (tableau des conséquences, courbe Se–Sp ou ROC). Les effectifs du manuel sont toujours des projections sur 1 000 personnes dans la population visée; ils ne sont pas les 1 000 malades et 1 000 non-malades de l'échantillon qui sert à estimer les courbes.
+:::
+
+## Cas 1 : un test de diagnostic rapide du paludisme {#sec-cas-paludisme}
+
+### Le contexte
+
+Dans un dispensaire d'une zone où le paludisme est fréquent, on évalue un test de diagnostic rapide chez les personnes qui consultent pour de la fièvre. Parmi elles, la maladie est courante : nous retenons une prévalence de **30 %**. Un paludisme non traité peut évoluer vers une forme grave, alors qu'un traitement donné à tort a des conséquences limitées. Nous jugeons qu'un faux négatif coûte **dix fois** plus cher qu'un faux positif.
+
+**Réglages :** scénario *Excellent* ; 1 000 personnes par groupe ; prévalence de 30 % ; ratio de coûts de 10.
+
+::: {.callout-tip title="Parcours dans l'application"}
+
+Dans *Exploration libre ou étude de cas*, choisissez *Cas 1 — Paludisme*. Le cas s'ouvre en *Choix manuel*, avec le **seuil de décision** à 0,50.
+
+Dans le tableau *Conséquences du seuil choisi*, notez surtout les 34 faux négatifs et les 77 faux positifs. Ils correspondent à la première ligne du tableau présenté plus bas dans ce chapitre.
+
+Sélectionnez ensuite, l’une après l’autre, les règles *Indice de Youden*, *Sensibilité ≥ 90 %* et *Coût minimal*. À chaque changement, notez le seuil de décision affiché sous le tableau, puis les nombres de faux négatifs et de faux positifs. Vous retrouverez ainsi les trois autres lignes.
+
+Avec la règle *Coût minimal*, le seuil de décision est 0,43. Dans l’onglet *Sensibilité et spécificité*, ouvrez la section *Le coût attendu selon le seuil* : le losange marque le minimum de la courbe de coût, et le texte indique directement le coût attendu minimal : **331 unités pour 1 000 personnes**.
+
+Ce coût est calculé à partir des taux non arrondis de sensibilité et de spécificité. Il peut donc différer légèrement du calcul fait à partir des effectifs entiers affichés dans le tableau.
+:::
+
+### Ce que montre l'application
+
+Le test est très discriminant (AUC = 0,955, IC à 95 % [0,946 ; 0,962]). Au seuil 0,50, sur 1 000 individus testés, il produit 266 vrais positifs, 34 faux négatifs, 77 faux positifs et 623 vrais négatifs. Grâce à la prévalence élevée, la VPP atteint 77,5 % : plus de trois positifs sur quatre ont réellement le paludisme.
+
+Appliquez maintenant les règles une à une. Le @tbl-cas1 résume les résultats.
+
+| Règle | Seuil | Se | Sp | VPP | FN | FP | Coût |
+|:--|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
+| Seuil 0,50 (manuel) | 0,50 | 88,5 % | 89,0 % | 77,5 % | 34 | 77 | 422 |
+| Indice de Youden | 0,55 | 85,6 % | 92,5 % | 83,0 % | 43 | 53 | 485 |
+| Sensibilité $\geq$ 90 % | 0,47 | 90,0 % | 86,0 % | 73,4 % | 30 | 98 | 398 |
+| **Coût minimal** | **0,43** | **93,2 %** | **81,8 %** | **68,7 %** | **20** | **127** | **331** |
+
+: Cas 1, paludisme : les seuils proposés par les différentes règles (effectifs et coûts pour 1 000 personnes). {#tbl-cas1}
+
+![Cas 1 : la droite d'iso-coût est presque horizontale (pente 0,23) et s'appuie sur la courbe dans son plateau, au seuil 0,43.](images/fig-cas1-roc.png){#fig-cas1-roc fig-alt="Courbe ROC du scénario Excellent, règle Coût minimal. Une droite tiretée presque horizontale touche la courbe en haut, au seuil 0,43, où le point orange et le losange noir se confondent : sensibilité 93,2 %, faux positifs 18,2 %. La légende indique une pente de 0,23."}
+
+Chaque point de la courbe ROC correspond à un seuil de décision : abaisser le seuil fait monter la sensibilité et augmenter le taux de faux positifs.
+
+
+### L'analyse
+
+La pente de la droite d’iso-coût dépend des réglages du cas. Ici, la prévalence est $p = 0{,}30$, donc $1-p = 0{,}70$, et un faux négatif coûte dix fois plus qu’un faux positif : $C_{FP}/C_{FN} = 1/10$. La pente vaut donc :
+
+$$
+m = \frac{1-p}{p}\times\frac{C_{FP}}{C_{FN}}
+  = \frac{0{,}70}{0{,}30}\times\frac{1}{10}
+  \approx 0{,}23.
+$$ 
+La droite d’iso-coût touche la ROC à un point situé plus haut et plus à droite que le point choisi par la règle de Youden (@fig-cas1-roc). Cela correspond à un seuil de décision plus bas : 0,43 plutôt que 0,55.
+
+Abaisser le seuil signifie que davantage de personnes reçoivent un résultat positif. On détecte donc plus de malades, mais on signale aussi davantage de personnes saines. Ici, le seuil de coût minimal ne manque que 20 malades sur 300, contre 43 avec la règle de Youden. En contrepartie, il produit 127 faux positifs, soit 74 de plus que Youden.
+
+Ce compromis est acceptable ici pour deux raisons. Les faux positifs coûtent peu, par hypothèse. Et la prévalence étant élevée, même à ce seuil bas, plus de deux positifs sur trois sont réellement malades (VPP = 68,7 %). La zone presque optimale s'étend de 0,32 à 0,44 : tout seuil dans cet intervalle donne un coût proche du minimum.
+
+**Ce que ce cas enseigne.** Dans ce contexte, la règle de Youden serait un mauvais choix : elle coûte 46 % de plus que l'optimum, et laisse repartir plus du double de malades. Une maladie fréquente et grave appelle un seuil bas.
+
+## Cas 2 : un dépistage du diabète en population générale {#sec-cas-diabete}
+
+### Le contexte
+
+On envisage de dépister le diabète chez les adultes d'une population générale, avec un test moyennement discriminant. La maladie est moins fréquente : nous retenons une prévalence de **5 %**. Un diabète non détecté peut évoluer longtemps sans symptômes, mais un résultat positif sera de toute façon confirmé par un examen de laboratoire. Nous jugeons qu'un faux négatif coûte **trois fois** plus cher qu'un faux positif.
+
+**Réglages :** scénario *Moyen* ; 1 000 personnes par groupe ; prévalence de 5 % ; ratio de coûts de 3.
+
+::: {.callout-tip title="Parcours dans l'application"}
+
+Choisissez *Cas 2 — Dépistage du diabète*. Le cas s'ouvre directement avec la règle *Coût minimal*.
+
+La prévalence est de 5 % : sur 1 000 adultes, l'application projette donc environ 50 personnes avec diabète et 950 personnes sans diabète.
+
+Au seuil de coût minimal, 0,73, le tableau *Conséquences du seuil choisi* indique :
+
+- parmi les 50 personnes avec diabète, environ 8 sont signalées et 42 ne le sont pas;
+- parmi les 950 personnes sans diabète, environ 6 sont signalées à tort;
+- au total, le test produit donc environ $8 + 6 = 14$ résultats positifs.
+
+Parmi ces 14 résultats positifs, environ 8 correspondent réellement à un diabète. La VPP est donc d'environ $8 / 14 \approx 57{,}6\%$. Les effectifs sont arrondis; les pourcentages affichés par l'application sont calculés avant cet arrondissement.
+
+Le coût attendu minimal, 132 unités pour 1 000 personnes, se lit dans la section *Le coût attendu selon le seuil* de l'onglet *Sensibilité et spécificité*. Choisissez ensuite *Choix manuel*, fixez le seuil de décision à 0,50 et comparez le nouveau bilan. Modifiez enfin seulement le ratio de coûts pour retrouver le @tbl-cas2-ratio.
+
+:::
+
+### Ce que montre l'application
+
+L'AUC vaut 0,805 (IC à 95 % [0,786 ; 0,822]) : le test sépare mieux que le hasard les personnes avec et sans diabète, mais beaucoup moins nettement que le test du cas 1.
+
+Au seuil de décision 0,50, le test détecte environ la moitié des diabètes (sensibilité de 50,6 %). Pourtant, sa VPP n'est que de 18,9 % : parmi 100 résultats positifs, environ 19 correspondent réellement à un diabète et 81 sont de fausses alertes. La faible prévalence explique ce contraste : même un taux de faux positifs modéré, appliqué aux 950 personnes sans diabète, peut produire beaucoup de résultats positifs erronés.
+
+Avec la règle *Coût minimal*, le seuil monte à **0,73** (@fig-cas2-sesp). La liste des personnes signalées devient très courte : le test ne détecte qu'environ 8 des 50 diabètes attendus, mais seulement 6 personnes sans diabète sont signalées à tort. Le coût attendu vaut alors 132 unités.
+
+![Cas 2 : l'onglet *Sensibilité et spécificité* dans le scénario *Moyen*, à une prévalence de 5 % et avec $R = 3$. Dans le panneau du bas, le losange indique le minimum de la courbe de coût, au seuil 0,73.](images/fig-cas2-sesp.png){#fig-cas2-sesp fig-alt="Onglet Sensibilité et spécificité du cas 2. Le trait du seuil choisi est à 0,73, où la sensibilité n'est que de 15,5 % et la spécificité de 99,4 %. En bas, la courbe de coût part de 950 à gauche, descend, et atteint son minimum au losange, au seuil 0,73, avant de remonter légèrement vers 150 à droite."}
+
+### L'analyse
+
+Ce résultat paraît surprenant : un seuil qui ne détecte qu'environ 8 diabètes sur 50 ne semble pas être une bonne stratégie de dépistage. C'est précisément la leçon du cas.
+
+Comparons d'abord avec l'absence de dépistage. Déclarer tout le monde négatif manquerait les 50 diabètes attendus. Comme un faux négatif coûte ici 3 unités, le coût serait :
+
+$$
+50 \times 3 = 150 \text{ unités}.
+$$
+
+Au seuil 0,73, l'application projette environ 42 faux négatifs et 6 faux positifs. Le coût attendu est donc d'environ :
+
+$$
+42 \times 3 + 6 = 132 \text{ unités}.
+$$
+
+Le meilleur seuil ne fait ainsi gagner qu'environ $150 - 132 = 18$ unités, soit 12 % par rapport à l'absence de dépistage. Avec un test moyen, une maladie rare et un ratio de coûts modeste, le dépistage apporte donc peu dans cette population.
+
+Ce résultat n'est **pas** une recommandation clinique de ne détecter que 8 diabètes sur 50. Il signifie plutôt que, sous les hypothèses choisies ici, la règle de coût minimal privilégie des résultats positifs relativement fiables plutôt qu'une détection large. Si l'objectif est réellement de manquer le moins possible de diabètes, il faut donner un poids beaucoup plus élevé aux faux négatifs, ou choisir une règle qui impose une sensibilité minimale.
+
+Le @tbl-cas2-ratio montre ce qui se produit lorsque le ratio augmente.
+
+| Ratio $R$ | Seuil optimal | Sensibilité | VPP | FN | FP |
+|:--:|:--:|:--:|:--:|:--:|:--:|
+| 3 | 0,73 | 15,5 % | 57,6 % | 42 | 6 |
+| 8 | 0,53 | 45,9 % | 21,3 % | 27 | 85 |
+| 10 | 0,49 | 52,8 % | 18,8 % | 24 | 114 |
+| 15 | 0,42 | 66,1 % | 14,5 % | 17 | 195 |
+| 20 | 0,36 | 75,9 % | 12,0 % | 12 | 279 |
+
+: Cas 2, diabète : seuil de coût minimal selon le ratio de coûts; effectifs projetés pour 1 000 personnes. {#tbl-cas2-ratio}
+
+Lorsque $R = 20$, rater un diabète est considéré vingt fois plus coûteux qu'une fausse alerte. Le seuil descend à 0,36 et le test détecte environ 38 des 50 diabètes attendus. En contrepartie, il produit environ 279 faux positifs : parmi les résultats positifs, seulement 12 % correspondent réellement à un diabète.
+
+**Ce que ce cas enseigne.** Un seuil optimal n'est pas automatiquement un seuil souhaitable. Il est optimal seulement **par rapport aux hypothèses formulées** sur la prévalence et le coût relatif des erreurs. Ici, le résultat invite à discuter : faut-il un test plus discriminant? Dépister une population plus ciblée, où la prévalence est plus élevée? Ou accorder beaucoup plus de poids au diabète non détecté?
+
+## Cas 3 : un test de confirmation avant un traitement lourd {#sec-cas-confirmation}
+
+### Le contexte
+
+Des patients ont été orientés vers un service spécialisé après un premier examen suspect. Avant d'engager un traitement lourd, aux effets secondaires importants, on utilise un test de confirmation. Dans cette population déjà triée, la maladie est fréquente : nous retenons une prévalence de **40 %**. Traiter une personne saine serait grave; un malade non confirmé reste, lui, suivi et pourra être réexaminé.
+
+Nous jugeons qu'un faux négatif coûte **quatre fois moins** qu'un faux positif : le ratio est donc $R = 0{,}25$. Autrement dit, dans ce contexte, traiter inutilement une personne saine est considéré quatre fois plus coûteux que ne pas confirmer immédiatement une personne malade.
+
+**Réglages :** scénario *Excellent* ; 1 000 personnes par groupe ; prévalence de 40 % ; ratio de coûts de 0,25.
+
+::: {.callout-tip title="Parcours dans l'application"}
+
+Choisissez *Cas 3 — Test de confirmation*. Le cas s'ouvre directement avec la règle *Coût minimal*.
+
+La prévalence est de 40 % : sur 1 000 patients, l'application projette donc environ 400 personnes malades et 600 personnes sans maladie.
+
+Au seuil de coût minimal, 0,72, le tableau *Conséquences du seuil choisi* indique :
+
+- parmi les 400 personnes malades, environ 251 reçoivent un résultat confirmatoire positif et 149 ne sont pas confirmées immédiatement;
+- parmi les 600 personnes sans maladie, environ 6 reçoivent un résultat positif à tort;
+- au total, environ $251 + 6 = 257$ personnes reçoivent un résultat positif.
+
+Parmi ces 257 résultats positifs, environ 251 correspondent réellement à la maladie. La VPP vaut donc environ $251 / 257 = 97{,}7\%$.
+
+Choisissez ensuite *Choix manuel* et fixez le seuil de décision à 0,50 : vous retrouvez alors environ 66 faux positifs. Comparez ensuite *Indice de Youden*, *Spécificité ≥ 90 %* et *Coût minimal*.
+
+:::
+
+### Ce que montre l'application
+
+Au seuil de décision 0,50, le test produit environ 354 vrais positifs, 46 faux négatifs, 66 faux positifs et 534 vrais négatifs pour 1 000 patients. Les 66 faux positifs correspondent ici à 66 personnes saines qui pourraient recevoir un traitement lourd à tort.
+
+La règle *Spécificité ≥ 90 %* retient le seuil 0,52, avec 56 faux positifs. L'indice de Youden retient le seuil 0,55, avec 45 faux positifs. La règle *Coût minimal* va beaucoup plus loin (@tbl-cas3).
+
+| Règle | Seuil | Se | Sp | VPP | FN | FP | Coût |
+|:--|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
+| Seuil 0,50 (manuel) | 0,50 | 88,5 % | 89,0 % | 84,3 % | 46 | 66 | 78 |
+| Spécificité $\geq$ 90 % | 0,52 | 87,2 % | 90,6 % | 86,1 % | 51 | 56 | 69 |
+| Indice de Youden | 0,55 | 85,6 % | 92,5 % | 88,4 % | 58 | 45 | 59 |
+| **Coût minimal** | **0,72** | **62,8 %** | **99,0 %** | **97,7 %** | **149** | **6** | **43** |
+
+: Cas 3, confirmation : seuils proposés par les différentes règles; effectifs et coûts projetés pour 1 000 patients. {#tbl-cas3}
+
+![Cas 3 : l'onglet *Sensibilité et spécificité* avec une prévalence de 40 % et $R = 0{,}25$. Le minimum de la courbe de coût se situe au seuil exigeant de 0,72.](images/fig-cas3-sesp.png){#fig-cas3-sesp fig-alt="Onglet Sensibilité et spécificité du cas 3. Le trait du seuil choisi est à 0,72 : sensibilité 62,8 %, spécificité 99,0 %. En bas, la courbe de coût descend de 150 environ jusqu'à un minimum étroit au losange, au seuil 0,72, puis remonte."}
+
+### L'analyse
+
+Au seuil 0,72, le point choisi sur la courbe ROC a les coordonnées :
+
+$$
+(1 - \mathrm{Sp};\ \mathrm{Se}) = (1{,}0\%;\ 62{,}8\%).
+$$
+
+Autrement dit, le seuil ne signale à tort qu'environ 1 % des personnes saines, mais il ne confirme immédiatement qu'environ 63 % des personnes malades. Le cartouche sous la courbe ROC donne directement cette correspondance entre le seuil et son point sur la courbe.
+
+Le coût attendu au seuil 0,72 peut être retrouvé à partir des effectifs arrondis :
+
+$$
+149 \times 0{,}25 + 6 \approx 43 \text{ unités}.
+$$
+
+La pente de la droite d'iso-coût vaut :
+
+$$
+m = \frac{1 - p}{p} \times \frac{1}{R}
+  = \frac{0{,}60}{0{,}40} \times \frac{1}{0{,}25}
+  = 6.
+$$
+
+Cette pente élevée conduit à un seuil exigeant : le coût des faux positifs domine le compromis. La courbe ROC est la même que dans le cas du paludisme, mais le point retenu est très différent parce que l'action suivant un résultat positif est différente.
+
+Le prix du seuil paraît élevé : 149 malades sur 400 ne sont pas confirmés immédiatement. Mais un faux négatif n'est pas ici un malade abandonné. La personne demeure suivie, peut recevoir un nouvel examen et peut être confirmée plus tard. Cette possibilité justifie le ratio choisi. Si un résultat négatif mettait plutôt fin au suivi, le coût réel d'un faux négatif serait beaucoup plus élevé et le seuil devrait redescendre.
+
+**Ce que ce cas enseigne.** Le même test peut appeler des seuils presque opposés selon l'usage qui en est fait. Dans le cas du paludisme, le résultat positif mène à un traitement relativement accessible et manquer un malade est très coûteux : le seuil de coût minimal est 0,43. Ici, le résultat positif mène à un traitement lourd et potentiellement dommageable : le seuil est 0,72. La courbe ROC décrit le test; elle ne décide pas, à elle seule, quelle erreur est acceptable.
+
+## Synthèse des trois cas cliniques {#sec-synthese-cas}
+
+| | Cas 1 : paludisme | Cas 2 : diabète | Cas 3 : confirmation |
+|:--|:--:|:--:|:--:|
+| Scénario | *Excellent* | *Moyen* | *Excellent* |
+| Prévalence | 30 % | 5 % | 40 % |
+| Ratio $R$ | 10 | 3 | 0,25 |
+| Pente $m$ | 0,23 | 6,33 | 6,00 |
+| Seuil de coût minimal | 0,43 | 0,73 | 0,72 |
+| Sensibilité | 93,2 % | 15,5 % | 62,8 % |
+| VPP | 68,7 % | 57,6 % | 97,7 % |
+| Seuil de Youden | 0,55 | 0,36 | 0,55 |
+
+: Synthèse des trois études de cas. {#tbl-synthese-cas}
+
+Le @tbl-synthese-cas montre que les cas 1 et 3 utilisent le même test, donc la même courbe ROC et le même seuil de Youden (0,55). Pourtant, leurs seuils de coût minimal sont très différents : 0,43 pour le paludisme et 0,72 pour le test de confirmation. Le seuil de Youden ignore la prévalence et les conséquences concrètes des erreurs; il ne peut donc pas distinguer ces deux usages.
+
+Le cas 2 rappelle une autre limite : un seuil optimal n'est pas forcément un seuil souhaitable. Avec une maladie rare, un test moyen et un ratio $R = 3$, le seuil 0,73 est seulement le moins coûteux des choix envisagés; il ne détecte qu'environ 8 des 50 diabètes attendus. Le tableau compare donc trois décisions, et non trois façons de juger la qualité intrinsèque d'un test.
+
+## Au-delà de la santé : mêmes courbes, autres décisions {#sec-cas-autres-domaines}
+
+Le mot *maladie* est utile pour apprendre la logique des courbes, mais il ne désigne ici qu'une **classe positive** : l'événement que l'on cherche à anticiper. Dans d'autres domaines, on traduit simplement les termes de l'application (@tbl-traduction-domaines).
+
+| Dans l'application | Criminologie | Marketing | Éducation |
+|:--|:--|:--|:--|
+| « Maladie présente » | Récidive observée dans les 24 mois | Achat après une campagne | Réussite du programme |
+| Score du test | Score de risque ou de besoin | Propension à acheter | Indice de préparation ou de réussite |
+| Résultat positif | Proposer une intervention ou un suivi | Cibler une offre | Admettre ou offrir un soutien |
+| Faux négatif | Cas à risque non repéré | Client intéressé non sollicité | Candidat prometteur non admis, ou étudiant à risque non soutenu |
+| Faux positif | Intervention proposée à tort | Offre envoyée sans achat | Admission d'un candidat qui ne réussira pas, ou soutien inutile |
+
+: Traduction des concepts selon le domaine. Les conséquences concrètes, et non les étiquettes, déterminent le seuil. {#tbl-traduction-domaines}
+
+### Criminologie : repérer un besoin de soutien après la sortie
+
+Supposons qu'un modèle estime la probabilité d'une récidive officielle dans les 24 mois suivant une sortie de détention. Le résultat positif ne devrait pas déclencher automatiquement une sanction, une surveillance accrue ou une décision qui limite la liberté. Il peut plutôt servir à **proposer** une intervention volontaire : logement, accompagnement, soins, insertion socioprofessionnelle ou suivi communautaire.
+
+**Réglages de départ :** scénario *Moyen* ; 1 000 personnes par groupe ; prévalence de 30 % ; ratio de coûts de 4.
+
+::: {.callout-tip title="Parcours dans l'application"}
+
+Choisissez *Cas 4 — Criminologie : soutien après la sortie*. La prévalence est de 30 % : sur 1 000 personnes, l’application projette donc environ 300 récidives officielles et 700 personnes sans récidive officielle.
+
+Avec le ratio initial $R = 4$, le seuil de coût minimal est 0,30. Le tableau *Conséquences du seuil choisi* indique (@fig-cas4-vocabulaire) :
+
+- parmi les 300 personnes qui récidiveraient, 251 reçoivent une proposition de soutien et 49 ne sont pas repérées ;
+- parmi les 700 personnes qui ne récidiveraient pas, 274 reçoivent tout de même une proposition de soutien et 426 n’en reçoivent pas.
+
+Au total, le soutien est donc proposé à $251 + 274 = 525$ personnes. Parmi elles, 251 récidiveraient officiellement :
+
+$$
+\frac{251}{525} \approx 47{,}8\ \%.
+$$
+
+C’est la VPP affichée par l’application.
+
+![Cas 4 : l'application parle maintenant de récidive. L'histogramme et le tableau emploient les mots du cas (« Soutien proposé », « Récidive non repérée »…), mais les calculs sont les mêmes que pour un dépistage.](images/fig-cas4-vocabulaire.png){#fig-cas4-vocabulaire fig-alt="Rangée du haut de l'application dans le cas 4. À gauche, l'histogramme intitulé Scores de risque selon la récidive observée, avec la légende Soutien + récidive, Récidive non repérée, Soutien sans récidive, Sans soutien ni récidive, et le seuil à 0,30. À droite, le tableau Conséquences du seuil choisi : 251 soutien + récidive, 274 soutien sans récidive, 49 récidives non repérées, 426 sans soutien ni récidive."}
+
+Changez ensuite le ratio à $R = 0{,}5$. Le seuil monte à 0,73. Cette fois, seulement 51 personnes sont signalées : 47 récidiveraient officiellement et 4 ne récidiveraient pas. En contrepartie, 253 des 300 personnes qui récidiveraient ne sont pas repérées.
+
+:::
+
+### L'analyse
+
+Le même score produit les deux bilans suivants :
+
+| Politique envisagée | Ratio | Seuil | Parmi les 300 personnes avec récidive | Parmi les 700 sans récidive | Personnes visées par la décision |
+|:--|--:|--:|:--|:--|--:|
+| Proposer un soutien volontaire | $R = 4$ | 0,30 | 251 repérées ; 49 non repérées | Soutien proposé à 274 personnes ; soutien non proposé à 426 personnes | 525 reçoivent une proposition de soutien |
+| Justifier une mesure restrictive | $R = 0{,}5$ | 0,73 | 47 repérées ; 253 non repérées | 4 signalées à tort ; 696 non signalées | 51 seraient signalées |
+
+Avec $R = 4$, manquer une personne qui récidiverait est considéré quatre fois plus coûteux que proposer inutilement un soutien. Le seuil est donc bas : le programme rejoint 251 des 300 personnes qui récidiveraient, mais propose aussi un soutien à 274 personnes qui ne récidiveraient pas. Ce compromis peut être défendable si le soutien est volontaire, proportionné et potentiellement utile même sans récidive.
+
+Avec $R = 0{,}5$, imposer une mesure restrictive à une personne qui ne récidiverait pas est considéré deux fois plus coûteux que ne pas signaler une personne qui récidiverait. Le seuil est alors beaucoup plus élevé. Le résultat est très précis : parmi les 51 personnes signalées, 47 récidiveraient officiellement ; l'application affiche une VPP de 91,7 %, calculée avant l'arrondi des effectifs. Mais cette prudence a un coût majeur : 253 personnes qui récidiveraient ne sont pas signalées.
+
+La courbe ROC ne change pas entre ces deux lectures. Elle décrit le pouvoir de séparation du score; elle ne dit pas quelle erreur est la plus acceptable. Le **choix du seuil** dépend donc de l’action qui suivra le résultat : soutien proposé ou restriction imposée.
+
+```{r}
+#| label: fig-cas4-roc
+#| fig-cap: "Cas 4 : une même courbe ROC peut conduire à deux seuils différents (scénario *Moyen*, prévalence de 30 %). Lorsque le score sert à proposer un soutien volontaire ($R = 4$), la droite d'iso-coût est peu inclinée et touche la courbe en haut, au seuil 0,30. Lorsqu'il sert à justifier une mesure restrictive ($R = 0{,}5$), la droite est raide et touche la courbe en bas à gauche, au seuil 0,73."
+#| fig-alt: "Courbe ROC du scénario Moyen et deux droites tiretées. La droite orange, de pente 0,58, touche la courbe vers 39 % de faux positifs et 83 % de sensibilité, au seuil 0,30 : soutien volontaire, R = 4. La droite bleue, de pente 4,67, touche la courbe tout près de l'axe vertical, vers 0,6 % de faux positifs et 15 % de sensibilité, au seuil 0,73 : mesure restrictive, R = 0,5."
+#| fig-width: 5.8
+#| fig-height: 5.2
+#| out-width: 72%
+p4 <- 0.30
+pol <- tibble(R = c(4, 0.5), politique = c("Soutien volontaire (R = 4)", "Mesure restrictive (R = 0,5)"),
+              couleur = c(pal$se, pal$sp)) %>%
+  rowwise() %>%
+  mutate(m = ((1 - p4) / p4) / R,
+         seuil = { g <- tx_moyen %>% mutate(c = cout_1000(fpr, se, p4, R)) %>% arrange(c, desc(seuil)) %>% slice(1); g$seuil },
+         fpr = tx_moyen$fpr[abs(tx_moyen$seuil - seuil) < 1e-9],
+         se = tx_moyen$se[abs(tx_moyen$seuil - seuil) < 1e-9],
+         b = se - m * fpr) %>% ungroup()
+ggplot(roc_moyen, aes(fpr, se)) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dotted", colour = "grey55") +
+  geom_abline(data = pol, aes(intercept = b, slope = m, colour = couleur), linetype = "longdash", linewidth = 0.9) +
+  geom_step(direction = "hv", linewidth = 0.8) +
+  geom_point(data = pol, aes(fpr, se, fill = couleur), shape = 23, size = 4, colour = "white") +
+  geom_label(data = pol, aes(fpr, se, label = paste0(politique, "\nseuil ", fr(seuil), ", pente ", fr(m)),
+                             colour = couleur),
+             hjust = c(-0.08, -0.08), vjust = c(1.3, -0.2), size = 3.2, label.size = 0, fill = "white",
+             lineheight = 0.9) +
+  scale_colour_identity() + scale_fill_identity() +
+  coord_equal(xlim = c(0, 1), ylim = c(0, 1)) +
+  scale_x_continuous(labels = axe_virgule) + scale_y_continuous(labels = axe_virgule) +
+  labs(x = "Taux de faux positifs (1 − Sp)", y = "Sensibilité")
+```
+
+**Interprétation prudente.** La VPP ne signifie pas qu'une personne va récidiver; elle décrit, dans la population et au seuil retenus, la proportion attendue de récidives parmi les personnes signalées. Le résultat mesuré — une récidive *officielle* — dépend lui-même des pratiques de signalement et de contrôle. Avant tout usage réel, il faudrait donc vérifier la validité externe, la calibration, les écarts de performance entre groupes, les conditions de consentement et l'existence d'une décision humaine indépendante.
+
+**Ce que ce cas enseigne.** Une même AUC ne décide rien à elle seule. C'est la nature de l'action qui suit le score — aide proposée ou restriction imposée — qui transforme le compromis acceptable. Une ROC ne remplace ni le jugement professionnel, ni les garanties procédurales, ni un audit d'équité.
+
+### Marketing : cibler une campagne sans gaspiller les contacts
+
+Une entreprise souhaite prédire quels clients achèteront un produit après avoir reçu une offre. Ici, la classe positive est « achat après la campagne ». Lorsque les acheteurs sont rares, un modèle peut avoir une ROC correcte tout en produisant beaucoup de contacts qui n’achètent pas. La courbe précision-rappel devient alors particulièrement parlante.
+
+Envoyer une offre coûte peu : un courriel, un appel, un peu d'attention du client. Manquer un acheteur, en revanche, fait perdre la marge d'une vente. Nous jugeons donc qu'un acheteur non sollicité coûte **dix fois** plus cher qu'un contact sans achat : $R = 10$.
+
+**Réglages de départ :** scénario *Moyen* ; 1 000 personnes par groupe ; prévalence de 5 % ; ratio de coûts de 10.
+
+::: {.callout-tip title="Parcours dans l'application"}
+
+Choisissez *Cas 5 — Marketing : cibler une offre*. Le seuil de coût minimal est déjà sélectionné : 0,49 (@fig-cas5-cons).
+
+Sur 1 000 clients, une prévalence de 5 % correspond à 50 acheteurs attendus. Le tableau *Conséquences du ciblage choisi* indique :
+
+- parmi les 50 acheteurs, 26 sont ciblés par la campagne et 24 ne le sont pas ;
+- parmi les 950 autres clients, 114 sont ciblés sans acheter ;
+- au total, la campagne contacte $26 + 114 = 140$ clients.
+
+La sensibilité, 52,8 %, répond à la question « *combien d'acheteurs avons-nous rejoints ?* » : 26 sur 50. La VPP, 18,8 %, répond à la question « *combien de personnes contactées achèteront ?* » : 26 sur 140.
+
+:::
+
+![Cas 5 : le tableau des conséquences parle de clients ciblés et d'achats. Au seuil de coût minimal, 0,49, la campagne contacte 140 clients, dont 26 acheteurs.](images/fig-cas5-cons.png){#fig-cas5-cons fig-alt="Bloc Conséquences du ciblage choisi. Critère : le seuil retenu minimise le coût attendu, prévalence de 5 % et ratio de coûts de 10. Le tableau indique 26 clients ciblés qui achèteraient, 114 ciblés qui n'achèteraient pas, 24 acheteurs non ciblés et 836 non ciblés sans achat. Au seuil de 0,49, sensibilité 52,8 %, spécificité 88,0 %, VPP 18,8 %, VPN 97,3 %."}
+
+![Cas 5 : sur la courbe précision-rappel, le point orange montre en même temps le rappel (26 acheteurs joints sur 50) et la précision (26 acheteurs parmi 140 contacts).](images/fig-cas5-pr.png){#fig-cas5-pr fig-alt="Courbe précision-rappel du cas 5, prévalence de 5 %. La courbe chute rapidement depuis 1 et descend lentement jusqu'à 0,05. Le point orange du seuil 0,49 est en (0,528 ; 0,188) ; ses étiquettes indiquent Rappel 26 / 50 (52,8 %) et Précision 26 / 140 (18,8 %)."}
+
+### L'analyse
+
+Le seuil de 0,49 cible une liste assez large (@fig-cas5-pr) : 140 clients sur 1 000. Parmi eux, 26 achèteraient et 114 n'achèteraient pas. La précision n'est donc que de 18,8 % : moins d'un contact sur cinq aboutit à un achat. En échange, la campagne rejoint un peu plus de la moitié des acheteurs attendus (26 sur 50).
+
+Ce choix découle du ratio. Avec $R = 10$, un acheteur manqué pèse autant que dix contacts inutiles : 114 contacts sans achat coûtent 114 unités, alors que les 24 acheteurs manqués en coûtent 240. Le coût attendu vaut 350 unités, contre 500 si l'on ne contactait personne.
+
+Que se passe-t-il si l'on juge l'offre plus coûteuse ou plus intrusive ? Ramenons le ratio à $R = 3$ : on retrouve exactement les chiffres du cas 2, puisque le scénario et la prévalence sont les mêmes. Le seuil monte à 0,73, la liste tombe à environ 14 contacts, dont 8 acheteurs : la précision grimpe à 57,6 %, mais la campagne ne rejoint plus que 8 acheteurs sur 50. Le ratio de coûts déplace donc le seuil le long d'un compromis entre une liste courte et fiable et une liste longue qui rejoint davantage d'acheteurs.
+
+Il ne faut pas déduire le ratio mécaniquement du coût d'un courriel : la marge d'une vente, la fatigue publicitaire, le désabonnement, les règles de consentement et l'usage des données personnelles font aussi partie du coût d'un faux positif.
+
+**Ce qu'il faut vérifier.** La courbe précision-rappel est ici plus révélatrice que la ROC seule, parce qu'elle répond à la question opérationnelle : « parmi les personnes que nous allons contacter, combien devraient acheter ? » Il faut aussi estimer l'effet causal de l'offre : un modèle qui prédit l'achat ne dit pas nécessairement qui achètera *grâce* à la campagne plutôt que spontanément.
+
+**Ce que ce cas enseigne.** La VPP répond ici à une question très concrète : « parmi les personnes sollicitées, quelle proportion devrait acheter ? » Une AUC correcte ne garantit ni une campagne rentable, ni que les achats observés seront causés par la campagne, surtout lorsque les acheteurs sont rares.
+
+### Éducation : admission et réussite dans un programme
+
+Un programme contingenté pourrait vouloir estimer quels candidats réussiront leur première année. On peut définir la classe positive comme « réussite du programme » et utiliser un score construit à partir d'éléments pertinents et défendables du dossier. Avec une prévalence illustrative de 40 %, un faux négatif correspond à écarter un candidat qui aurait réussi; un faux positif, à admettre une personne qui risque de ne pas réussir dans les conditions actuelles.
+
+**Réglages de départ :** scénario *Moyen* ; 1 000 personnes par groupe ; prévalence de 40 % ; ratio de coûts de 1.
+
+::: {.callout-tip title="Parcours dans l'application"}
+Choisissez *Cas 6 — Éducation : admission et soutien*. Le seuil de coût minimal est déjà sélectionné. Le tableau donne le bilan sous l'hypothèse initiale où les deux erreurs ont le même poids ($R=\frac{C_{FN}}{C_{FP}}=1$). Faites ensuite varier le ratio de 0,50 à 4 : à chaque valeur, notez le seuil, les admissions correspondant à des FP et les candidats qui auraient réussi mais sont devenus FN. La courbe de coût fait apparaître les choix institutionnels cachés derrière chaque seuil.
+:::
+
+```{r}
+#| label: fig-cas6-couts
+#| fig-cap: "Cas 6 : trois politiques implicites donnent trois seuils optimaux (scénario *Moyen*, prévalence de 40 %). Il faut lire le minimum de chaque courbe et sa ligne verticale pointillée ; la hauteur des courbes ne se compare pas directement, car le ratio change la façon de compter les erreurs."
+#| fig-alt: "Trois courbes de coût selon le seuil. Avec R = 0,5, la courbe a son minimum au seuil 0,53 ; avec R = 1, au seuil 0,45 ; avec R = 4, au seuil 0,24. Chaque minimum est marqué d'un losange et d'une ligne verticale pointillée de la couleur de la courbe."
+#| fig-height: 4.2
+p6 <- 0.40
+courbes6 <- bind_rows(lapply(c(0.5, 1, 4), function(R) {
+  tx_moyen %>% mutate(R = R, cout = cout_1000(fpr, se, p6, R))
+})) %>% mutate(politique = factor(paste0("R = ", sub(".", ",", as.character(R), fixed = TRUE)),
+                                  levels = c("R = 0,5", "R = 1", "R = 4")))
+minima6 <- courbes6 %>% group_by(politique) %>% arrange(cout, desc(seuil)) %>% slice(1) %>% ungroup()
+ggplot(courbes6, aes(seuil, cout, colour = politique)) +
+  geom_vline(data = minima6, aes(xintercept = seuil, colour = politique), linetype = "dotted") +
+  geom_step(direction = "hv", linewidth = 1) +
+  geom_point(data = minima6, aes(fill = politique), shape = 23, size = 3.5, colour = "white") +
+  geom_label(data = minima6, aes(label = paste("seuil", fr(seuil))), vjust = 1.6, size = 3.2,
+             label.size = 0, fill = "white", show.legend = FALSE) +
+  scale_colour_manual(values = c(pal$sp, "grey30", pal$se), name = NULL) +
+  scale_fill_manual(values = c(pal$sp, "grey30", pal$se), guide = "none") +
+  scale_x_continuous(labels = axe_virgule) +
+  scale_y_continuous(labels = function(b) fr(b, 0), limits = c(0, NA)) +
+  labs(x = "Seuil de décision", y = "Coût attendu pour 1 000 personnes")
+```
+
+### L'analyse
+
+La @fig-cas6-couts ne compare pas trois politiques sur une même échelle de coût : changer le ratio change aussi la façon de compter les erreurs. Il faut donc lire chaque courbe séparément. Son point le plus bas indique le seuil qui minimise le coût selon la politique choisie.
+
+- Avec $R = 0{,}5$, admettre une personne qui ne réussira pas est considéré deux fois plus coûteux que refuser une personne qui aurait réussi. Le seuil optimal est donc plus élevé (environ 0,53) : le programme admet moins de personnes. Il évite davantage d’admissions à risque, mais refuse aussi davantage de candidats qui auraient réussi.
+
+- Avec $R = 1$, les deux erreurs reçoivent le même poids. Le seuil optimal se situe autour de 0,45.
+
+- Avec $R = 4$, refuser un candidat qui aurait réussi est considéré quatre fois plus coûteux qu’admettre un candidat qui risque d’échouer. Le seuil optimal descend vers 0,24 : le programme admet davantage de personnes. Il laisse moins de candidats prometteurs de côté, mais accepte aussi davantage de candidats qui risquent de ne pas réussir.
+
+La figure montre donc une idée simple : **plus on veut éviter de refuser des candidats capables de réussir, plus on abaisse le seuil et plus on admet de personnes.** Plus on veut éviter les admissions à risque, plus on relève le seuil et plus on accepte d’écarter certains candidats capables de réussir.
+
+Ce langage de coûts aide à identifier ce qu'il faudrait rendre explicite avant toute politique : l'objectif est-il de sélectionner les candidats les plus susceptibles de réussir sans aide, de maximiser le nombre de diplômés, ou de repérer les personnes à qui offrir un soutien additionnel? Ces objectifs ne sont pas équivalents et ne requièrent pas le même seuil. Une option souvent plus défendable consiste à utiliser le score pour déclencher un examen humain ou une mesure de soutien, plutôt que pour automatiser un refus.
+
+**Ce qu'il faut vérifier.** La réussite observée peut refléter des inégalités antérieures et les ressources déjà disponibles. Une AUC globale peut donc masquer une moins bonne calibration ou un taux d'erreur plus élevé dans certains groupes. La validation externe, l'analyse par sous-groupes, l'explicabilité des variables et une procédure de recours sont ici aussi importants que la performance moyenne.
+
+**Ce que ce cas enseigne.** Une ROC peut clarifier le compromis entre deux erreurs; elle ne peut pas définir ce qu'est le mérite, ni décider seule de l'admission d'une personne. Dans bien des contextes, son meilleur usage est d'orienter une révision humaine ou d'offrir du soutien, non d'automatiser une exclusion.
+
+::: {.callout-warning title="Erreurs fréquentes"}
+| Erreur | Pourquoi c'est faux | Correction |
+|:--|:--|:--|
+| Réutiliser le seuil d'un usage pour un autre. | Le seuil optimal dépend de la prévalence et des coûts propres à chaque usage. | Refaire la démarche pour chaque population et chaque décision. |
+| Retenir le seuil de coût minimal sans le comparer à l'absence de test. | Le minimum peut être à peine meilleur que de déclarer tout le monde négatif. | Comparer le coût minimal aux coûts des deux extrémités. |
+| Présenter un ratio de coûts comme une donnée objective. | C'est un jugement, que d'autres peuvent contester. | Montrer comment le seuil change quand le ratio varie. |
+| Oublier ce qui suit un résultat négatif. | Une surveillance ou un nouvel examen réduit le coût réel d'un faux négatif. | Intégrer la suite de la prise en charge dans le choix du ratio. |
+:::
+
+## Exercices {#sec-ex-cas}
+
+1. **(App)** Reproduisez le @tbl-cas1. Faites ensuite passer la prévalence du cas 1 à 15 %, sans changer le ratio. Que devient le seuil de coût minimal ? Pourquoi ?
+
+2. **(App)** Dans le cas 2, quel ratio de coûts minimal faudrait-il pour que le seuil optimal détecte au moins la moitié des diabétiques ?
+
+3. **(Calcul)** Dans le cas 2, vérifiez le coût de 150 unités associé à l'absence de dépistage, puis le coût de 132 unités au seuil 0,73, à partir des effectifs du @tbl-cas2-ratio.
+
+4. **(App)** Dans le cas 2, passez au scénario *Excellent* sans changer la prévalence ni le ratio. Que deviennent le seuil de coût minimal, la sensibilité et le gain par rapport à l'absence de dépistage ?
+
+5. **(Réflexion)** Dans le cas 3, un collègue s'inquiète des 149 malades non confirmés. Rédigez en quelques lignes une réponse qui explique pourquoi ce chiffre est acceptable, en précisant à quelle condition il cesserait de l'être.
+
+6. **(Réflexion)** Construisez votre propre cas : choisissez un contexte de dépistage qui vous est familier, fixez une prévalence et un ratio de coûts, et appliquez la démarche en six étapes. Rédigez une recommandation de seuil d'un paragraphe, en justifiant chaque réglage.
+
+7. **(App et réflexion)** Reprenez le cas de criminologie : scénario *Moyen*, prévalence de 30 %. Comparez le seuil de coût minimal avec un ratio de 4 (intervention de soutien proposée) et avec un ratio de 0,5 (mesure restrictive). Pourquoi un même score ne devrait-il pas produire la même décision dans ces deux usages?
+
+8. **(App)** Dans le cas 5 (marketing), relevez le seuil de coût minimal, la VPP et le nombre de faux positifs pour 1 000 clients avec le ratio de départ, 10. Faites ensuite passer le ratio à 3, puis à 1. Que devient la recommandation ?
+
+9. **(Réflexion)** Dans le cas d'admission, donnez deux raisons pour lesquelles une AUC élevée ne suffirait pas à justifier une décision automatique. Distinguez une utilisation pour soutenir une décision humaine d'une utilisation pour exclure automatiquement des candidats.
+
+## Quiz {#sec-quiz-cas}
+
+**Question 1.** Dans les cas 1 et 3, le test et sa courbe ROC sont identiques. Pourquoi les seuils de coût minimal sont-ils si différents ?
+
+a) Parce que l'AUC diffère.
+b) Parce que la prévalence et le ratio de coûts diffèrent, et donc la pente de la droite d'iso-coût.
+c) Parce que l'échantillon est différent.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** La pente vaut 0,23 dans le cas 1 et 6 dans le cas 3 : les deux droites s'appuient sur la même courbe en des points très éloignés.
+:::
+
+**Question 2.** Dans le cas 2, que révèle la comparaison entre le coût minimal (132 unités) et le coût de l'absence de dépistage (150 unités) ?
+
+a) Que le test est inutilisable dans toute population.
+b) Que, dans cette population et avec ce ratio, le dépistage apporte un gain modeste.
+c) Que le calcul est erroné.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Le gain n'est que d'environ 12 %. Ce n'est pas une condamnation du test, mais une invitation à discuter la population visée, le ratio ou le choix du test.
+:::
+
+**Question 3.** Quelle étape de la démarche consiste à faire varier le ratio de coûts ?
+
+a) L'étape 2, juger le pouvoir discriminant.
+b) L'étape 4, trouver le seuil de coût minimal.
+c) L'étape 6, éprouver la robustesse de la décision.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**c)** Faire varier le ratio et la prévalence montre si la recommandation tient quand les hypothèses changent.
+:::
+
+**Question 4.** Un modèle de prédiction de la récidive a une AUC élevée. Laquelle des affirmations suivantes est la plus juste?
+
+a) Il peut automatiquement décider des mesures restrictives à appliquer.
+b) Il permet de choisir un seuil unique, valable pour toute intervention.
+c) Il peut contribuer à une décision, mais le seuil dépend des conséquences de l'action et exige aussi une validation d'équité.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**c)** L'AUC mesure la capacité de classement du modèle, non la légitimité d'une décision. Une intervention de soutien et une mesure restrictive n'accordent pas le même coût aux faux positifs et aux faux négatifs; elles ne peuvent donc pas recevoir le même seuil sans examen supplémentaire.
+:::

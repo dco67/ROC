@@ -1,0 +1,226 @@
+# Choisir un seuil : les règles simples {#sec-regles-simples}
+
+```{r}
+#| label: setup-ch08
+#| include: false
+#| cache: false
+source("../_common.R")
+library(patchwork)
+ech <- simuler()
+tx <- taux(ech)
+roc_ex <- roc_empirique(ech)
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez en mesure de :
+
+- appliquer les règles de choix du seuil proposées par l'application : indice de Youden, sensibilité minimale, spécificité minimale ;
+- interpréter l'indice de Youden sur la courbe ROC et sur l'onglet *Sensibilité et spécificité* ;
+- expliquer pourquoi le seuil de Youden n'est pas, en général, le seuil où sensibilité et spécificité se croisent ;
+- relier le seuil de Youden aux hauteurs des deux distributions dans l'histogramme ;
+- dire ce que ces règles laissent de côté.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Les règles simples choisissent un seuil à partir de la sensibilité et de la spécificité seules. L'indice de Youden maximise leur somme ; les règles de sensibilité ou de spécificité minimale garantissent un niveau de détection ou de fiabilité. Le seuil de Youden ne se trouve pas là où les deux taux sont égaux, mais là où ils varient à la même vitesse, c'est-à-dire là où les histogrammes des deux groupes ont la même hauteur. Toutes ces règles ignorent la prévalence et le coût des erreurs.
+:::
+
+## Les règles de l'application {#sec-regles-app}
+
+La rubrique *Comment choisir le seuil ?* de la barre latérale propose cinq options (@fig-regles-app). *Choix manuel* laisse le seuil au curseur. Les trois règles simples, *Indice de Youden*, *Sensibilité ≥ 90 %* et *Spécificité ≥ 90 %*, font l'objet de ce chapitre ; la règle *Coût minimal* fait l'objet du chapitre suivant. Quand une règle est active, le curseur du seuil disparaît : l'application place elle-même le seuil parmi les valeurs de la grille proposée, de 0 à 1 par pas de 0,01.
+
+::: {#fig-regles-app layout-ncol=2 layout-valign="top"}
+![La rubrique *Comment choisir le seuil ?*, règle *Indice de Youden* cochée.](images/fig-regle-youden.png){#fig-regle-youden fig-alt="Liste de cinq boutons radio : Choix manuel, Indice de Youden (coché), Sensibilité ≥ 90 %, Spécificité ≥ 90 %, Coût minimal."}
+
+![Le bloc *Conséquences du seuil choisi* : la ligne *Critère* rappelle la règle appliquée.](images/fig-critere-youden.png){#fig-critere-youden fig-alt="Bloc Conséquences du seuil choisi. Critère : l'indice de Youden maximise la somme de la sensibilité et de la spécificité. Le tableau indique 86 vrais positifs, 68 faux positifs, 14 faux négatifs et 832 vrais négatifs pour 1 000 personnes. La phrase du bas donne le seuil 0,55, une sensibilité de 85,6 % et une spécificité de 92,5 %."}
+
+Choisir une règle dans l'application, réglages de départ.
+:::
+
+Le @tbl-regles résume les seuils obtenus avec les réglages de départ. La mention *Critère*, en haut du bloc *Conséquences du seuil choisi*, rappelle la règle appliquée ; le seuil retenu se lit dans la phrase sous le tableau.
+
+| Règle | Seuil | Sensibilité | Spécificité |
+|:--|:--:|:--:|:--:|
+| *Indice de Youden* | 0,55 | 85,6 % | 92,5 % |
+| *Sensibilité ≥ 90 %* | 0,47 | 90,0 % | 86,0 % |
+| *Spécificité ≥ 90 %* | 0,52 | 87,2 % | 90,6 % |
+
+: Seuils retenus par les règles simples, scénario *Excellent*. {#tbl-regles}
+
+## L'indice de Youden {#sec-youden}
+
+L'**indice de Youden** [@youden1950] résume un seuil par la somme de ses deux taux de réussite :
+
+$$
+J = \text{Se} + \text{Sp} - 1.
+$$
+
+Il vaut 0 pour un test au hasard, dont la sensibilité égale le taux de faux positifs, et 1 pour un test parfait. La règle de Youden retient le seuil qui maximise $J$.
+
+Sur la courbe ROC, $J$ a une lecture géométrique simple. Comme $J = \text{Se} - (1 - \text{Sp})$, c'est la **distance verticale entre le point et la diagonale** : la sensibilité est la hauteur du point, et la diagonale passe, à la même abscisse, à la hauteur $1 - \text{Sp}$. Le seuil de Youden est donc le point de la courbe le plus éloigné de la diagonale, le centre du coude décrit à la @sec-forme-roc (@fig-youden-roc). Dans le scénario *Excellent*, il s'agit du seuil 0,55, avec $J = 0{,}781$. La section *Le point au seuil …* de l'onglet *Courbe ROC* calcule $J$ pour le seuil affiché et le compare à ce maximum.
+
+```{r}
+#| label: fig-youden-roc
+#| fig-cap: "L'indice de Youden se lit comme une hauteur au-dessus de la diagonale (scénario *Excellent*). Pour chaque seuil, le segment vertical va de la diagonale au point de la courbe : sa longueur est $J$. Le plus long segment, au seuil 0,55, désigne le seuil de Youden."
+#| fig-alt: "Courbe ROC du scénario Excellent avec la diagonale pointillée. Trois segments verticaux relient la diagonale à la courbe : au seuil 0,55, J = 0,781, le plus long, en orange ; au seuil 0,40, J = 0,712 ; au seuil 0,25, J = 0,486."
+#| fig-width: 5.6
+#| fig-height: 5
+#| out-width: 70%
+pts <- tx %>% filter(seuil %in% c(0.25, 0.40, 0.55)) %>% mutate(max = seuil == 0.55)
+ggplot(roc_ex, aes(fpr, se)) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dotted", colour = "grey40") +
+  geom_step(direction = "hv", linewidth = 0.8) +
+  geom_segment(data = pts, aes(x = fpr, xend = fpr, y = fpr, yend = se, colour = max),
+               linewidth = 1.3) +
+  geom_point(data = pts, aes(fpr, se, colour = max), size = 3) +
+  geom_label(data = pts, aes(x = fpr + 0.012, y = ifelse(max, 0.15, (fpr + se) / 2), colour = max,
+                             label = paste0("seuil ", fr(seuil), "\nJ = ", fr(youden, 3))),
+             hjust = 0, size = 3.1, label.size = 0, fill = "white", lineheight = 0.9) +
+  scale_colour_manual(values = c(`TRUE` = pal$point, `FALSE` = "grey35"), guide = "none") +
+  coord_equal(xlim = c(0, 1), ylim = c(0, 1)) +
+  scale_x_continuous(labels = axe_virgule) + scale_y_continuous(labels = axe_virgule) +
+  labs(x = "Taux de faux positifs (1 − Sp)", y = "Sensibilité")
+```
+
+## Les règles de sensibilité ou de spécificité minimale {#sec-regles-minimales}
+
+Les deux autres règles fixent un plancher pour l'un des taux, puis choisissent le meilleur seuil possible pour l'autre :
+
+- la règle *Sensibilité ≥ 90 %* retient le seuil le plus élevé qui détecte encore au moins 90 % des malades : on garantit la détection, et l'on obtient la meilleure spécificité compatible ;
+- la règle *Spécificité ≥ 90 %* retient le seuil le plus bas qui rassure encore au moins 90 % des non-malades : on garantit la fiabilité des positifs, et l'on obtient la meilleure sensibilité compatible.
+
+La première convient à un premier filtre de dépistage, où manquer un malade est inacceptable et où les positifs seront confirmés. La seconde convient à un test qui déclenche une décision lourde. Le niveau de 90 % n'a rien de magique : il traduit simplement une exigence fixée à l'avance.
+
+Avec un test moins discriminant, ces planchers coûtent cher. Dans le scénario *Moyen*, garantir 90 % de sensibilité impose le seuil 0,24, et la spécificité tombe à 47,3 % : plus d'un non-malade sur deux reçoit alors une fausse alerte.
+
+## Le croisement n'est pas le seuil de Youden {#sec-croisement}
+
+Une idée reçue tenace veut que le seuil « équilibré » soit celui où sensibilité et spécificité sont égales. Ouvrez l'onglet *Sensibilité et spécificité* avec les réglages de départ (@fig-sesp-youden). Le petit rond blanc marque le **croisement** des deux courbes, et le trait pointillé le **seuil de Youden**.
+
+![Le croisement des courbes (petit rond blanc, seuil 0,49) et le seuil de Youden (trait pointillé, seuil 0,55), scénario *Excellent*. La légende sous le graphique donne les deux valeurs.](images/fig-sesp-youden.png){#fig-sesp-youden fig-alt="Onglet Sensibilité et spécificité. La courbe orange et la courbe bleue se croisent au petit rond blanc, vers le seuil 0,49 et 89 %. Un trait vertical pointillé, un peu plus à droite, marque le seuil de Youden 0,55. La légende du bas indique : Youden (0,55), croisement Se = Sp (0,49)."}
+
+Les deux courbes se croisent au seuil 0,49, où sensibilité et spécificité valent environ 89 %. Le seuil de Youden est 0,55. Pourquoi cette différence ?
+
+Le croisement **égalise** les deux taux ; la règle de Youden **maximise leur somme**. Dans une représentation lisse, la somme est maximale quand un léger déplacement du seuil fait perdre exactement autant de sensibilité qu'il fait gagner de spécificité, c'est-à-dire là où les deux courbes ont des **pentes opposées de même raideur**. Sur la courbe empirique de l'application, la règle choisit le meilleur point de la grille. Rien n'oblige ce point à coïncider avec le croisement.
+
+### Le lien avec l'histogramme
+
+À la @sec-lien-histogramme, nous avons vu que la pente de chaque courbe reflète la densité des scores de son groupe : la sensibilité chute vite là où les malades sont nombreux, la spécificité monte vite là où les non-malades sont nombreux. Dans une approximation continue, les deux pentes sont donc égales là où **les deux distributions ont la même hauteur**.
+
+Un raisonnement simple le confirme. Déplaçons le seuil d'un petit pas vers la droite. On perd les malades qui se trouvent dans ce petit intervalle, et on gagne les non-malades qui s'y trouvent. Si les non-malades y sont plus nombreux que les malades, $J$ augmente : il faut continuer vers la droite. S'ils sont moins nombreux, $J$ diminue : on est allé trop loin. Le maximum se trouve donc exactement là où les deux groupes sont aussi nombreux l'un que l'autre, c'est-à-dire là où leurs distributions se croisent. La @fig-youden-densites le montre avec les lois du scénario *Excellent*.
+
+```{r}
+#| label: fig-youden-densites
+#| fig-cap: "Pourquoi le seuil de Youden se trouve là où les deux distributions se croisent (lois théoriques du scénario *Excellent*). En haut, les densités des malades et des non-malades. En bas, l'indice de Youden selon le seuil : il monte tant que les non-malades dominent sous le seuil qu'on franchit, et redescend dès que les malades dominent. Son maximum tombe à l'abscisse du croisement, vers 0,52. Sur l'échantillon de l'application, les fluctuations dues au hasard placent ce maximum à 0,55."
+#| fig-alt: "Deux graphiques superposés partageant l'axe des seuils. En haut, la courbe bleue des non-malades et la courbe orange des malades se croisent vers 0,52. En bas, la courbe de l'indice de Youden monte de 0 à environ 0,76 puis redescend ; son sommet est vers 0,52. Un trait vertical relie le croisement du haut au sommet du bas."
+#| fig-height: 5.4
+x <- seq(0.001, 0.999, length.out = 999)
+fm <- scenarios$excellent$d_malades
+croix <- uniroot(function(u) fm(u) - d_sains(u), c(0.2, 0.8))$root
+# Scores des malades : 1 - Beta(1, 3), donc P(score < t) = t^3 et Se(t) = 1 - t^3.
+# Scores des non-malades : Beta(1,5 ; 4), donc Sp(t) = P(score < t) = pbeta(t, 1.5, 4).
+J <- (1 - x^3) + pbeta(x, 1.5, 4) - 1
+Jmax <- (1 - croix^3) + pbeta(croix, 1.5, 4) - 1
+haut <- ggplot(tibble(x, Malades = fm(x), `Non-malades` = d_sains(x)) %>%
+                 pivot_longer(-x, names_to = "groupe", values_to = "d"), aes(x, d, colour = groupe)) +
+  geom_vline(xintercept = croix, linetype = "dashed", colour = "grey30") +
+  geom_line(linewidth = 1.1) +
+  annotate("label", x = croix + 0.02, y = 2.6, hjust = 0, size = 3.3, label.size = 0, fill = "white",
+           label = paste0("les deux courbes se croisent\nau seuil ", fr(croix))) +
+  scale_colour_manual(values = c(Malades = pal$malades, `Non-malades` = pal$sains), name = NULL) +
+  scale_x_continuous(labels = axe_virgule) +
+  labs(x = NULL, y = "Densité")
+bas <- ggplot(tibble(x, J), aes(x, J)) +
+  geom_vline(xintercept = croix, linetype = "dashed", colour = "grey30") +
+  geom_line(linewidth = 1.1, colour = "grey20") +
+  annotate("point", x = croix, y = Jmax, colour = pal$point, size = 3) +
+  annotate("label", x = croix + 0.02, y = Jmax - 0.12, hjust = 0, size = 3.3, label.size = 0,
+           fill = "white", colour = pal$texte_malades,
+           label = paste0("maximum de J = ", fr(Jmax, 3), "\nau même seuil")) +
+  scale_x_continuous(labels = axe_virgule) +
+  scale_y_continuous(labels = axe_virgule, limits = c(0, 0.9)) +
+  labs(x = "Seuil de décision", y = "Indice de Youden J")
+haut / bas
+```
+
+L'histogramme de l'application fournit une illustration approchée de ce principe : près du seuil de Youden, les barres des malades et des non-malades sont de hauteurs semblables.
+
+Vérifiez-le sur l'histogramme du haut, au seuil 0,55 (@fig-hist-seuil-055). Dans la classe de scores [0,52 ; 0,56), on compte 25 malades et 24 non-malades : les barres au-dessus et au-dessous de l'axe ont presque la même hauteur. Un peu plus à gauche, les non-malades dominent ; un peu plus à droite, les malades.
+
+![L'histogramme au seuil de Youden (0,55) : de part et d'autre de l'axe, les barres ont des hauteurs semblables.](images/fig-hist-seuil-055.png){#fig-hist-seuil-055 fig-alt="Histogramme en miroir avec le trait vertical au seuil 0,55. Juste autour du trait, les barres orange au-dessus de l'axe et les barres bleues au-dessous ont des hauteurs voisines, d'environ 25 personnes. À gauche, les barres bleues sont plus hautes ; à droite, les barres orange."}
+
+Cette lecture suppose des groupes de même taille, ce qui est le cas dans l'application. La section *Le croisement n'est pas le seuil de Youden* de l'onglet le rappelle pour chaque scénario. Dans les scénarios *Moyen* et *Faible*, les deux seuils sont plus proches (0,38 et 0,36 dans le premier, 0,31 et 0,30 dans le second) ; dans le scénario *Aucun (hasard)*, l'indice de Youden reste proche de 0 partout, et son maximum n'a plus de sens.
+
+## Ce que les règles simples laissent de côté {#sec-limites-regles}
+
+Les trois règles ont le mérite de la simplicité, mais elles reposent entièrement sur la sensibilité et la spécificité. Elles ignorent donc deux éléments essentiels de la décision :
+
+- **la prévalence** : le même seuil de Youden est retenu que la maladie touche 1 % ou 50 % de la population, alors que le nombre de fausses alertes en dépend énormément ;
+- **le coût des erreurs** : la règle de Youden traite un point de sensibilité et un point de spécificité comme équivalents, quelles que soient les conséquences d'un malade manqué ou d'une fausse alerte.
+
+Le chapitre suivant montre que la règle de Youden correspond en fait à une hypothèse de coût bien précise, rarement explicite. Avec une prévalence de 10 %, elle revient à juger qu'un faux négatif coûte neuf fois plus cher qu'un faux positif.
+
+Enfin, comme le montre le @sec-incertitude, les seuils choisis par ces règles varient eux-mêmes d'un échantillon à l'autre, surtout quand l'échantillon est petit.
+
+::: {.callout-warning title="Erreurs fréquentes"}
+| Erreur | Pourquoi c'est faux | Correction |
+|:--|:--|:--|
+| Prendre le croisement Se = Sp pour le seuil de Youden. | Le croisement égalise les taux ; Youden maximise leur somme. | Chercher là où les deux courbes ont des pentes opposées égales, soit là où les histogrammes se croisent. |
+| Présenter le seuil de Youden comme « le seuil optimal ». | Il n'est optimal que sous une hypothèse de coût implicite. | Préciser l'hypothèse ou raisonner explicitement sur les coûts (@sec-couts). |
+| Fixer « sensibilité $\geq$ 90 % » par habitude. | Le plancher doit traduire une exigence propre au contexte. | Justifier le niveau choisi par les conséquences d'un malade manqué. |
+| Croire que les règles simples tiennent compte de la prévalence. | Elles ne reposent que sur la sensibilité et la spécificité. | Vérifier les valeurs prédictives au seuil retenu. |
+:::
+
+## Exercices {#sec-ex-regles}
+
+1. **(App)** Appliquez successivement les trois règles simples avec les réglages de départ. Pour chacune, notez le seuil, la sensibilité, la spécificité et la VPP affichés. Retrouvez le @tbl-regles.
+
+2. **(Calcul)** Trois seuils candidats donnent les couples (sensibilité, spécificité) suivants : A (0,95 ; 0,60), B (0,85 ; 0,80), C (0,70 ; 0,93). Calculez l'indice de Youden de chacun. Lequel la règle de Youden retiendrait-elle ?
+
+3. **(App)** Dans le scénario *Moyen*, appliquez la règle *Sensibilité ≥ 90 %*. Combien de faux positifs obtient-on pour 1 000 personnes à 10 % de prévalence ? Comparez avec la même règle dans le scénario *Excellent*.
+
+4. **(App)** Dans le scénario *Moyen*, repérez le croisement et le seuil de Youden dans l'onglet *Sensibilité et spécificité*, puis vérifiez dans l'histogramme que les deux distributions ont une hauteur semblable au seuil de Youden.
+
+5. **(Réflexion)** Un collègue affirme que la règle de Youden est « neutre » parce qu'elle ne favorise ni la sensibilité ni la spécificité. Que lui répondez-vous ?
+
+## Quiz {#sec-quiz-regles}
+
+**Question 1.** Sur la courbe ROC, l'indice de Youden d'un point est :
+
+a) la distance horizontale entre le point et l'axe vertical ;
+b) la distance verticale entre le point et la diagonale ;
+c) l'aire sous la courbe à gauche du point.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** $J = \text{Se} - (1 - \text{Sp})$ : c'est la hauteur du point au-dessus de la diagonale.
+:::
+
+**Question 2.** La règle *Sensibilité ≥ 90 %* retient :
+
+a) le seuil le plus élevé qui conserve au moins 90 % de sensibilité ;
+b) le seuil le plus bas qui conserve au moins 90 % de sensibilité ;
+c) le seuil où la sensibilité vaut exactement 90 %.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**a)** Parmi les seuils qui garantissent 90 % de sensibilité, le plus élevé donne la meilleure spécificité.
+:::
+
+**Question 3.** Le seuil de Youden se situe là où :
+
+a) la sensibilité égale la spécificité ;
+b) les distributions des scores des deux groupes ont la même hauteur ;
+c) la VPP atteint 50 %.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Là, les deux courbes varient à la même vitesse en sens contraires, et leur somme est maximale. Le croisement Se = Sp est un autre seuil.
+:::
+
+**Question 4.** Que laisse de côté la règle de Youden ?
+
+a) La sensibilité.
+b) La prévalence et le coût des erreurs.
+c) La spécificité.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Elle ne repose que sur la sensibilité et la spécificité, qu'elle traite comme équivalentes.
+:::

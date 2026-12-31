@@ -1,0 +1,150 @@
+# Glossaire {#sec-glossaire}
+
+Les termes sont classés par ordre alphabétique. Le renvoi entre parenthèses indique le chapitre où le terme est présenté.
+
+**Aire sous la courbe (AUC)**
+: Aire comprise entre la courbe ROC et l'axe horizontal. C'est la probabilité qu'un malade tiré au hasard obtienne un score plus élevé qu'un non-malade tiré au hasard. Elle vaut 0,5 pour un test au hasard et 1 pour un test parfait. (@sec-auc)
+
+**Bootstrap**
+: Méthode d'estimation de l'incertitude qui rééchantillonne les données avec remise, dans chaque groupe, et recalcule la statistique un grand nombre de fois. L'application en tire un intervalle de confiance percentile de l'AUC. (@sec-incertitude)
+
+**Chevauchement des distributions**
+: Zone de scores où l'on trouve à la fois des malades et des non-malades. C'est lui qui rend tout seuil imparfait ; plus il est grand, plus le pouvoir discriminant du test est faible. (@sec-depistage)
+
+**Coude**
+: Zone où la courbe ROC tourne, entre la montée rapide et le plateau. Le point le plus éloigné de la diagonale, qui maximise l'indice de Youden, en marque le centre. (@sec-courbe-roc)
+
+**Courbe de coût**
+: Coût attendu tracé en fonction du seuil, dans le panneau du bas de l'onglet *Sensibilité et spécificité*. Elle a généralement une forme en U, dont le creux est le seuil de coût minimal. (@sec-couts)
+
+**Courbe empirique**
+: Courbe calculée sur un échantillon fini. Elle progresse par marches, chacune correspondant à une personne qui franchit le seuil et valant $1/n$. (@sec-courbe-roc)
+
+**Courbe précision-rappel**
+: Précision (VPP) en fonction du rappel (sensibilité), pour tous les seuils. Elle dépend de la prévalence ; sa ligne de base est la prévalence elle-même. (@sec-precision-rappel)
+
+**Courbe ROC**
+: Sensibilité en fonction du taux de faux positifs, pour tous les seuils. Elle décrit le test lui-même et ne dépend pas de la prévalence. Le sigle vient de l'anglais *Receiver Operating Characteristic*. (@sec-courbe-roc)
+
+**Courbes bootstrap**
+: Courbes ROC calculées sur des échantillons rééchantillonnés et affichées en gris dans l'application. Leur dispersion montre la variabilité d'échantillonnage. (@sec-incertitude)
+
+**Courbes fantômes**
+: Courbes grises de l'onglet *Courbe précision-rappel*, affichées par la case *Afficher le même modèle à d'autres prévalences*. Elles montrent le même test, avec la même courbe ROC, dans des populations où la prévalence vaut 5, 20 ou 40 %. (@sec-precision-rappel)
+
+**Coût attendu**
+: Coût moyen des erreurs pour 1 000 personnes dépistées, exprimé en unités de coût d'un faux positif : $1\,000\,[(1-p)(1-\text{Sp}) + p\,R\,(1-\text{Se})]$. (@sec-couts)
+
+**Coût d'une erreur ($C_{FP}$, $C_{FN}$)**
+: Conséquence d'un faux positif (examens inutiles, anxiété, traitement superflu) ou d'un faux négatif (maladie non traitée, transmission). Seul leur rapport influence le choix du seuil. (@sec-couts)
+
+**Croisement Se = Sp**
+: Seuil où la sensibilité et la spécificité sont égales. Il ne coïncide généralement pas avec le seuil de Youden : le croisement égalise les deux taux, alors que Youden maximise leur somme. (@sec-regles-simples)
+
+**Densité**
+: Courbe lisse qui décrit comment les scores d'un groupe se répartissent : là où elle est haute, beaucoup de personnes ont ce score. Elle se lit comme un histogramme aux barres infiniment fines. (@sec-depistage)
+
+**Diagonale**
+: Courbe ROC d'un test sans pouvoir discriminant, qui classerait au hasard. Sa pente vaut 1. (@sec-courbe-roc)
+
+**Distribution cumulée**
+: Proportion des scores d'un groupe situés d'un côté d'un seuil. La sensibilité et la spécificité, tracées selon le seuil, sont les distributions cumulées des scores des malades et des non-malades. (@sec-sensibilite-specificite)
+
+**Droite d'appui**
+: Droite d'iso-coût qui touche la courbe ROC (ou son enveloppe convexe) sans la traverser. Son point de contact est le seuil de coût minimal. Sur une courbe lisse, on parle de tangente. (@sec-couts)
+
+**Droite d'iso-coût**
+: Dans le plan ROC, ensemble des points qui entraînent le même coût attendu. Ces droites sont parallèles, de pente $m = [(1-p)/p] \times (C_{FP}/C_{FN})$ ; plus une droite est haute, plus le coût qu'elle représente est faible. (@sec-couts)
+
+**Échantillon d'étude**
+: Ensemble des personnes sur lesquelles le test a été évalué. Dans l'application, il compte autant de malades que de non-malades ; sa composition n'est pas celle de la population visée. (@sec-depistage)
+
+**Examen de référence**
+: Examen qui établit le statut réel (malade ou non) et sert à juger le test. On l'appelle aussi étalon-or. (@sec-depistage)
+
+**Faux négatif (FN)**
+: Personne malade que le test déclare négative : un malade manqué. (@sec-depistage)
+
+**Faux positif (FP)**
+: Personne non malade que le test déclare positive : une fausse alerte. (@sec-depistage)
+
+**Fréquences naturelles**
+: Présentation des résultats en effectifs (« sur 1 000 personnes… ») plutôt qu'en probabilités. Elle rend le raisonnement bayésien beaucoup plus intuitif. (@sec-valeurs-predictives)
+
+**Indice de Youden ($J$)**
+: $J = \text{Se} + \text{Sp} - 1$. Il vaut 0 pour un test au hasard et 1 pour un test parfait ; sur la courbe ROC, c'est la distance verticale entre le point et la diagonale. (@sec-regles-simples)
+
+**Intervalle de confiance à 95 % (IC 95 %)**
+: Plage de valeurs plausibles pour l'AUC de la population, compte tenu de la taille de l'échantillon. Sa largeur diminue environ comme $1/\sqrt{n}$. (@sec-incertitude)
+
+**Ligne de base**
+: Courbe obtenue par un test sans pouvoir discriminant : la diagonale pour la courbe ROC, une ligne horizontale à la hauteur de la prévalence pour la courbe précision-rappel. (@sec-precision-rappel)
+
+**Oubli du taux de base**
+: Erreur de raisonnement qui consiste à interpréter un résultat sans tenir compte de la prévalence. Quand la maladie est rare, elle conduit à surestimer fortement la probabilité d'être malade après un résultat positif. (@sec-valeurs-predictives)
+
+**Pente de l'iso-coût ($m$)**
+: Pente commune des droites d'iso-coût : $m = [(1-p)/p] \times (1/R)$. On abaisse le seuil tant que la courbe ROC monte plus vite que $m$. (@sec-couts)
+
+**Point de pourcentage**
+: Unité d'un écart entre deux pourcentages. Passer de 88,5 % à 85,6 %, c'est perdre 2,9 points de pourcentage, et non 2,9 %. (@sec-sensibilite-specificite)
+
+**Pouvoir discriminant**
+: Capacité d'un test à attribuer des scores différents aux malades et aux non-malades. Il se mesure par la forme de la courbe ROC et par l'AUC. (@sec-depistage)
+
+**Précision**
+: Autre nom de la valeur prédictive positive, en usage en apprentissage automatique. (@sec-precision-rappel)
+
+**Prévalence ($p$)**
+: Proportion de malades dans la population où le test est utilisé. Elle ne modifie ni la sensibilité, ni la spécificité, ni la courbe ROC, mais elle modifie fortement les valeurs prédictives et le seuil de coût minimal. (@sec-valeurs-predictives)
+
+**Rappel**
+: Autre nom de la sensibilité, en usage en apprentissage automatique. (@sec-precision-rappel)
+
+**Ratio de coûts ($R$)**
+: Rapport $C_{FN}/C_{FP}$ : combien de fois un faux négatif est jugé plus grave qu'un faux positif. À 5, manquer un malade coûte autant que cinq fausses alertes. (@sec-couts)
+
+**Score**
+: Valeur entre 0 et 1 que le test attribue à chaque personne. Plus le score est élevé, plus le test classe la personne du côté des malades. Un score n'est une probabilité de maladie que s'il a aussi été calibré. (@sec-depistage)
+
+**Sensibilité (Se)**
+: Proportion des malades que le test détecte : $\text{VP}/(\text{VP} + \text{FN})$. Elle diminue quand le seuil monte. (@sec-sensibilite-specificite)
+
+**Seuil de coût minimal**
+: Seuil qui rend le coût attendu le plus faible, pour une prévalence et un ratio de coûts donnés. C'est le creux de la courbe de coût, et le point où la plus haute droite d'iso-coût soutient la ROC, ou rigoureusement son enveloppe convexe. (@sec-couts)
+
+**Seuil de décision**
+: Score à partir duquel le test est déclaré positif : positif si le score est au moins égal au seuil. C'est un choix de l'utilisateur, non une propriété du test. (@sec-depistage)
+
+**Spécificité (Sp)**
+: Proportion des non-malades que le test déclare négatifs : $\text{VN}/(\text{VN} + \text{FP})$. Elle augmente quand le seuil monte. (@sec-sensibilite-specificite)
+
+**Taux de change**
+: Nombre de points de spécificité gagnés pour chaque point de sensibilité perdu quand on relève le seuil. Il varie selon l'endroit où se trouve le seuil ; sur la courbe ROC, il correspond à la pente de la courbe. (@sec-sensibilite-specificite)
+
+**Taux de faux positifs (FPR)**
+: Proportion des non-malades déclarés positifs à tort : $1 - \text{Sp}$. C'est l'axe horizontal de la courbe ROC. (@sec-sensibilite-specificite)
+
+**Théorème de Bayes**
+: Relation qui permet de passer de la sensibilité, de la spécificité et de la prévalence aux valeurs prédictives. Il explique pourquoi un très bon test produit beaucoup de faux positifs quand la maladie est rare. (@sec-valeurs-predictives)
+
+**Tirage avec remise**
+: Tirage où chaque personne tirée est « remise dans le chapeau » avant le tirage suivant : une même personne peut donc être tirée plusieurs fois, et d'autres pas du tout. C'est le principe du bootstrap. (@sec-incertitude)
+
+**Valeur prédictive négative (VPN)**
+: Proportion des résultats négatifs qui correspondent réellement à une absence de maladie : $\text{VN}/(\text{VN} + \text{FN})$. Elle augmente quand la maladie devient rare. (@sec-valeurs-predictives)
+
+**Valeur prédictive positive (VPP)**
+: Proportion des résultats positifs qui correspondent réellement à une maladie : $\text{VP}/(\text{VP} + \text{FP})$. Elle dépend fortement de la prévalence. (@sec-valeurs-predictives)
+
+**Variabilité d'échantillonnage**
+: Variation d'une statistique d'un échantillon à l'autre. Un autre échantillon tiré de la même population donnerait une autre courbe ROC et une autre AUC. (@sec-incertitude)
+
+**Vrai négatif (VN)**
+: Personne non malade que le test déclare négative. (@sec-depistage)
+
+**Vrai positif (VP)**
+: Personne malade que le test déclare positive. (@sec-depistage)
+
+**Zone presque optimale**
+: Ensemble des seuils dont le coût attendu dépasse le minimum d'au plus 5 %, grisée sous la courbe de coût. Quand elle est large, le choix précis du seuil importe peu. (@sec-couts)

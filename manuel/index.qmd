@@ -1,0 +1,68 @@
+# Préface {.unnumbered}
+
+Un test de dépistage ne dit jamais simplement « malade » ou « pas malade ». Il produit un score, et c'est nous qui décidons à partir de quel score le résultat sera déclaré positif. Ce choix de seuil a des conséquences concrètes : des malades manqués d'un côté, des personnes saines inquiétées et examinées pour rien de l'autre. La courbe ROC, l'aire sous la courbe, la courbe précision-rappel et les règles de choix d'un seuil sont les outils qui permettent de raisonner sur ces conséquences de façon rigoureuse.
+
+Ce manuel accompagne l'application [Comprendre la courbe ROC](https://shiny.dcstats.org/ROC){target="_blank" rel="noopener"}. Il n'est pas conçu pour être lu seul : chaque chapitre renvoie à des réglages précis de l'application, et les exercices se font en la manipulant. L'objectif n'est pas de mémoriser des formules, mais de comprendre ce que chaque graphique montre et ce qu'il cache, au point de pouvoir justifier le choix d'un seuil devant un collègue ou un décideur.
+
+## À qui s'adresse ce manuel {.unnumbered}
+
+Le manuel s'adresse aux étudiantes et étudiants des cycles supérieurs en sciences de la santé, en sciences sociales, en épidémiologie ou en méthodes quantitatives. Il suppose une familiarité avec les proportions et les probabilités élémentaires, mais aucune connaissance préalable de l'analyse ROC. Aucun logiciel statistique n'est requis : tout se fait dans l'application.
+
+## Le fil conducteur {.unnumbered}
+
+Le manuel suit le parcours d'une décision de dépistage, du score individuel jusqu'au choix d'un seuil défendable.
+
+- **Les fondements** (chapitres 1 à 3) : le score, le seuil et les quatre issues possibles ; la sensibilité et la spécificité selon le seuil ; le rôle de la prévalence et le théorème de Bayes.
+- **La courbe ROC** (chapitres 4 à 6) : sa construction et sa lecture, l'aire sous la courbe et son interprétation probabiliste, puis l'incertitude liée à la taille de l'échantillon.
+- **Au-delà de la ROC** (chapitre 7) : la courbe précision-rappel, qui réintroduit la prévalence que la ROC ignore.
+- **Choisir un seuil** (chapitres 8 et 9) : les règles simples, puis le raisonnement par les coûts, avec la courbe de coût et la droite d'iso-coût.
+- **Mise en pratique** (chapitre 10) : six études de cas complètes, trois en santé et trois dans d'autres domaines (criminologie, marketing, éducation).
+
+Les annexes rassemblent la notation et les formules (annexe A), le solutionnaire des exercices (annexe B), le glossaire et les références.
+
+## L'application en un coup d'œil {.unnumbered}
+
+![L'application au démarrage, avec ses trois zones : (1) la barre latérale des réglages, (2) les scores et les conséquences du seuil, (3) les onglets d'analyse.](chapters/images/fig-interface.png){#fig-interface fig-alt="Capture de l'application entière. Un cadre numéroté 1 entoure la barre latérale de gauche, un cadre 2 entoure l'histogramme et le tableau des conséquences en haut, un cadre 3 entoure les onglets du bas, ouverts sur Sensibilité et spécificité."}
+
+L'interface (@fig-interface) se lit en trois zones, numérotées sur la figure.
+
+**Zone 1, la barre latérale**, regroupe tous les réglages, en deux étapes.
+
+- *1. Choisir une activité* : le menu *Exploration libre ou étude de cas*. En exploration libre, vous choisissez vous-même le *Pouvoir discriminant du modèle*, parmi quatre scénarios allant du hasard à l'excellent. Le volet *Afficher les réglages avancés de l'échantillon*, qu'il faut déplier d'un clic, donne accès à la taille de l'échantillon et au bouton *Tirer un nouvel échantillon*. Si vous choisissez une étude de cas, l'application applique d'elle-même les réglages du chapitre 10.
+- *2. La décision* : la règle de choix du seuil (*Comment choisir le seuil ?*), le curseur *Seuil de décision* en choix manuel, le curseur *Prévalence de l'événement (%)* et le curseur *Ratio de coûts : FN / FP*, qui dit combien de fois un faux négatif est jugé plus grave qu'un faux positif.
+
+**Zone 2, la rangée du haut**, montre les données et leurs conséquences immédiates : à gauche, l'histogramme des scores des malades et des non-malades ; à droite, le tableau *Conséquences du seuil choisi*, qui donne les effectifs attendus pour 1 000 personnes.
+
+**Zone 3, la rangée du bas**, contient quatre onglets : *Sensibilité et spécificité*, *Courbe ROC*, *Courbe précision-rappel* et *Glossaire*. Dans les trois premiers, le graphique est à gauche et son interprétation à droite. Cette interprétation est calculée en direct : les valeurs en orange changent dès que vous modifiez un réglage. Elle est rangée en sections repliables ; cliquez sur le titre d'une section pour l'ouvrir.
+
+::: {.callout-note title="« Test » ou « modèle » ?"}
+L'application parle d'un **modèle** qui attribue un score, parce que ses études de cas débordent la santé : un score de risque de récidive ou de propension à acheter n'est pas un test médical. Le manuel, qui part du dépistage, parle surtout d'un **test**. Les deux mots désignent ici la même chose : un outil qui donne un score à chaque personne.
+:::
+
+::: {.callout-tip title="Comment travailler avec ce manuel"}
+Gardez l'application ouverte à côté du manuel. Quand un passage indique un réglage, reproduisez-le avant de lire la suite : les chiffres cités dans le texte sont ceux que vous verrez à l'écran. Sauf mention contraire, ils correspondent aux réglages de départ de l'application : *Exploration libre*, scénario *Excellent*, 1 000 personnes par groupe, règle *Choix manuel* au seuil 0,50, prévalence de 10 % et ratio de coûts de 1 (les deux erreurs coûtent autant). Si vous avez tiré un nouvel échantillon, vos chiffres différeront légèrement ; rechargez la page de l'application pour retrouver l'échantillon de départ.
+:::
+
+## Les conventions du manuel {.unnumbered}
+
+Chaque chapitre suit la même structure :
+
+- un encadré **Objectifs d'apprentissage**, qui dit ce que vous saurez faire à la fin ;
+- un encadré **Idée centrale**, qui résume le chapitre en quelques lignes ;
+- le développement, ponctué de manipulations dans l'application ;
+- un encadré **Erreurs fréquentes**, qui recense les confusions les plus courantes ;
+- des **exercices**, marqués selon leur nature : **(App)** se fait dans l'application, **(Calcul)** se fait à la main à partir des formules du chapitre, **(Réflexion)** demande un raisonnement sans calcul ni logiciel ;
+- un **quiz** dont les réponses sont repliées sous chaque question.
+
+Les solutions des exercices se trouvent à l'annexe B. Les nombres sont écrits selon la convention française : virgule décimale (0,50) et espace pour séparer les milliers (1 000).
+
+::: {.callout-note title="Des données simulées"}
+L'application simule ses données : pour chaque scénario, les scores des malades et des non-malades sont tirés de lois connues. Cela permet de contrôler précisément le pouvoir discriminant du test et la taille de l'échantillon. Les contextes des études de cas (paludisme, diabète, test de confirmation, récidive, campagne de marketing, admission dans un programme) servent à donner du sens aux réglages ; les valeurs de prévalence et de coût qui leur sont associées sont choisies pour l'exercice et ne prétendent pas décrire une situation réelle.
+:::
+
+## Figures et captures d'écran {.unnumbered}
+
+Le manuel contient deux sortes d'illustrations.
+
+- Les **captures d'écran** montrent l'application telle que vous la verrez, avec les réglages indiqués dans la légende. Elles ont toutes été produites à partir de l'échantillon de départ ; vous pouvez donc les reproduire exactement.
+- Les **figures explicatives** isolent une idée que l'écran de l'application ne montre pas directement : un arbre de fréquences, la construction d'une courbe point par point, une famille de droites d'iso-coût, etc. Elles sont calculées à partir des mêmes données simulées que l'application, si bien que leurs chiffres concordent avec ceux de l'écran.

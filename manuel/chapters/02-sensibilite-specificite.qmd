@@ -1,0 +1,231 @@
+# Sensibilité et spécificité selon le seuil {#sec-sensibilite-specificite}
+
+```{r}
+#| label: setup-ch02
+#| include: false
+#| cache: false
+source("../_common.R")
+ech <- simuler()
+tx <- taux(ech)
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez en mesure de :
+
+- définir et calculer la sensibilité, la spécificité et le taux de faux positifs ;
+- expliquer pourquoi ces trois taux dépendent du seuil, mais pas de la prévalence ;
+- lire l'onglet *Sensibilité et spécificité* de l'application ;
+- relier les deux courbes de cet onglet aux distributions de l'histogramme ;
+- décrire le compromis entre sensibilité et spécificité en termes de « taux de change » entre les deux.
+:::
+
+::: {.callout-important title="Idée centrale"}
+La sensibilité mesure la capacité du test à détecter les malades, la spécificité sa capacité à rassurer les non-malades. Les deux dépendent du seuil, en sens contraires : relever le seuil gagne de la spécificité et perd de la sensibilité. Les deux courbes de l'onglet *Sensibilité et spécificité* sont simplement les distributions cumulées des scores des deux groupes ; elles rendent visible le prix de chaque déplacement du seuil.
+:::
+
+## Deux taux calculés dans deux groupes {#sec-definitions-se-sp}
+
+La **sensibilité** est la proportion de malades que le test déclare positifs. La **spécificité** est la proportion de non-malades que le test déclare négatifs :
+
+$$
+\text{Se} = \frac{\text{VP}}{\text{VP} + \text{FN}}, \qquad \text{Sp} = \frac{\text{VN}}{\text{VN} + \text{FP}}.
+$$
+
+Le complément de la spécificité, $1 - \text{Sp} = \text{FP} / (\text{FP} + \text{VN})$, est le **taux de faux positifs** : la proportion de non-malades déclarés positifs à tort. C'est l'axe horizontal de la courbe ROC, que nous rencontrerons au @sec-courbe-roc.
+
+Un point mérite d'être souligné : la sensibilité se calcule **uniquement chez les malades**, et la spécificité **uniquement chez les non-malades**. Aucune des deux ne mélange les groupes. C'est pourquoi elles ne dépendent pas de la proportion de malades : que l'on examine 100 ou 900 malades, la proportion d'entre eux que le test détecte reste la même.
+
+Avec les réglages de départ (scénario *Excellent*, seuil 0,50), l'application indique une sensibilité de 88,5 % et une spécificité de 89,0 %, dans la phrase placée sous le tableau *Conséquences du seuil choisi* (@fig-tableau-decision, au chapitre 1). Ces deux pourcentages se comptent directement dans l'échantillon d'étude :
+
+- sur les 1 000 malades de l'échantillon, 885 ont un score d'au moins 0,50 : ils sont déclarés positifs, d'où $\text{Se} = 885/1\,000 = 88{,}5\ \%$ ;
+- sur les 1 000 non-malades, 890 ont un score inférieur à 0,50 : ils sont déclarés négatifs, d'où $\text{Sp} = 890/1\,000 = 89{,}0\ \%$.
+
+Le test détecte donc environ 9 malades sur 10, et rassure à juste titre environ 9 non-malades sur 10.
+
+
+## Deux taux qui dépendent du seuil {#sec-dependance-seuil}
+
+Ces valeurs ne valent que pour le seuil de décision 0,50. Le @tbl-se-sp-seuils montre comment un seuil choisit simultanément les deux coordonnées d’un point de la courbe ROC : son taux de faux positifs, $1-\text{spécificité}$, et sa sensibilité.
+
+| Seuil | $1-\text{spécificité}$ | Sensibilité | Indice de Youden |
+|:--:|:--:|:--:|:--:|
+| 0,20 | 61,7 % | 99,5 % | 37,8 % |
+| 0,30 | 39,5 % | 97,2 % | 57,7 % |
+| 0,50 | 11,0 % | 88,5 % | 77,5 % |
+| **0,55** | **7,5 %** | **85,6 %** | **78,1 %** |
+| 0,70 | 1,8 % | 65,8 % | 64,0 % |
+| 0,90 | 0,0 % | 27,3 % | 27,3 % |
+
+: Chaque seuil produit un point de la courbe ROC : $(1-\text{spécificité};\ \text{sensibilité})$, scénario *Excellent*. Le maximum de l’indice de Youden est ici atteint au seuil 0,55. {#tbl-se-sp-seuils}
+
+Ainsi, le seuil 0,50 correspond au point ROC $(0{,}110;\ 0{,}885)$; le seuil 0,70, au point $(0{,}018;\ 0{,}658)$. Relever le seuil déplace donc le point vers le bas et vers la gauche : moins de faux positifs, mais aussi moins de vrais positifs détectés. L’abaisser le déplace vers le haut et vers la droite.
+
+Le mouvement est toujours le même. En relevant le seuil, on déclare positives moins de personnes : moins de malades sont détectés (la sensibilité baisse), mais moins de non-malades sont inquiétés (la spécificité monte). Parler de « la sensibilité d'un test » sans préciser le seuil n'a donc pas de sens.
+
+## L'onglet Sensibilité et spécificité {#sec-onglet-sesp}
+
+Le premier onglet de la rangée du bas trace ces deux taux pour tous les seuils à la fois (@fig-sesp-base). Pour ce chapitre, décochez la case *Afficher les valeurs prédictives (VPP, VPN) à la prévalence choisie*, sous le graphique ; nous les retrouverons au chapitre suivant.
+
+![L'onglet *Sensibilité et spécificité*, réglages de départ, valeurs prédictives masquées. En haut, les deux taux selon le seuil ; en bas, le coût attendu des erreurs.](images/fig-sesp-base.png){#fig-sesp-base fig-alt="Graphique de l'onglet Sensibilité et spécificité. La courbe orange de la sensibilité part de 100 % à gauche et descend jusqu'à 0 % à droite. La courbe bleue de la spécificité part de 0 % et monte jusqu'à 100 %. Un trait vertical noir au seuil 0,50 porte les étiquettes 88,5 % et 89,0 %. Un petit panneau en dessous trace le coût attendu."}
+
+Le panneau du haut se lit ainsi :
+
+- l'**axe horizontal** est le seuil de décision, de 0 à 1 ;
+- la **courbe orange** est la sensibilité : elle part de 100 % au seuil 0 (tout le monde est positif, aucun malade n'est manqué) et descend jusqu'à 0 % au seuil 1 ;
+- la **courbe bleue** est la spécificité : elle part de 0 % au seuil 0 et monte jusqu'à 100 % au seuil 1 ;
+- le **trait vertical plein** marque le seuil choisi, et les étiquettes donnent la valeur des deux taux à ce seuil ;
+- les autres repères (pointillé, tirets, petit rond blanc) seront expliqués aux chapitres 8 et 9.
+
+Le panneau du bas, qui trace le coût attendu des erreurs, fera l'objet du @sec-couts.
+
+## Le lien avec l'histogramme {#sec-lien-histogramme}
+
+Les deux courbes ne sont pas une nouvelle information : elles résument l'histogramme du haut. Au seuil $t$, la sensibilité est la proportion des malades dont le score est au moins $t$, c'est-à-dire la part des barres orange situées à droite du seuil. La spécificité est la proportion des non-malades dont le score est inférieur à $t$, la part des barres bleues situées à gauche. La @fig-cumul montre ce passage de l'histogramme à la courbe pour le seuil 0,70.
+
+```{r}
+#| label: fig-cumul
+#| fig-cap: "De l'histogramme à la courbe, au seuil 0,70 (scénario *Excellent*). À gauche, les scores de chaque groupe, avec les couleurs de l'application. La sensibilité compte les malades à droite du seuil (orange foncé) ; la spécificité compte les non-malades à gauche du seuil (bleu pâle). À droite, la courbe correspondante : sa hauteur au seuil 0,70 est exactement la proportion indiquée dans l'histogramme. Faire glisser le seuil d'un bout à l'autre trace toute la courbe."
+#| fig-alt: "Quatre panneaux. En haut à gauche, l'histogramme des 1 000 malades : les barres à droite de 0,70 sont orange foncé, elles regroupent 65,8 % des malades. En haut à droite, la courbe de sensibilité, avec un point à 65,8 % au seuil 0,70. En bas à gauche, l'histogramme des 1 000 non-malades : les barres à gauche de 0,70 sont bleu pâle, elles regroupent 98,2 % des non-malades. En bas à droite, la courbe de spécificité, avec un point à 98,2 % au seuil 0,70."
+#| fig-height: 5.6
+library(patchwork)
+t0 <- 0.70
+a0 <- tx[abs(tx$seuil - t0) < 1e-9, ]
+br <- seq(0, 1, by = 0.05)
+histo <- function(groupe, couleur_compte, couleur_autre, compte_droite, titre, texte, couleur_texte) {
+  d <- ech %>% filter(malade == groupe) %>%
+    mutate(classe = cut(score, br, include.lowest = TRUE, right = FALSE)) %>%
+    count(classe, .drop = FALSE) %>%
+    mutate(x = br[-length(br)] + 0.025,
+           compte = if (compte_droite) x > t0 else x < t0)
+  ggplot(d, aes(x, n, fill = compte)) +
+    geom_col(width = 0.05, colour = "white", linewidth = 0.2) +
+    geom_vline(xintercept = t0, linewidth = 0.8) +
+    annotate("text", x = 0.02, y = max(d$n) * 1.42,
+             label = texte, hjust = 0, vjust = 1, size = 3.5,
+             colour = couleur_texte, fontface = "bold", lineheight = 0.9) +
+    scale_y_continuous(limits = c(0, max(d$n) * 1.45)) +
+    scale_fill_manual(values = c(`TRUE` = couleur_compte, `FALSE` = couleur_autre), guide = "none") +
+    scale_x_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25), labels = axe_virgule) +
+    labs(title = titre, x = "Score", y = "Nombre de personnes")
+}
+courbe <- function(var, couleur, titre, valeur) {
+  ggplot(tx, aes(seuil, .data[[var]])) +
+    geom_step(colour = couleur, linewidth = 1) +
+    geom_vline(xintercept = t0, linewidth = 0.8) +
+    geom_hline(yintercept = valeur, linetype = "dotted", colour = couleur) +
+    geom_point(data = a0, aes(x = seuil, y = .data[[var]]), colour = couleur, size = 3) +
+    annotate("label", x = t0 + 0.03, y = valeur, label = fr_pct(valeur),
+             hjust = 0, vjust = if (var == "se") -0.4 else 1.5,
+             colour = couleur, fill = "white", label.size = 0, fontface = "bold", size = 3.6) +
+    scale_x_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25), labels = axe_virgule) +
+    scale_y_continuous(limits = c(0, 1), labels = axe_pct) +
+    labs(title = titre, x = "Seuil de décision", y = NULL)
+}
+(histo(TRUE, pal$vp, pal$fn, TRUE, "Malades : scores", paste0(fr_pct(a0$se), " des malades\nà droite de 0,70"), pal$texte_malades) |
+   courbe("se", pal$se, "Sensibilité selon le seuil", a0$se)) /
+(histo(FALSE, pal$vn, pal$fp, FALSE, "Non-malades : scores", paste0(fr_pct(a0$sp), " des non-malades\nà gauche de 0,70"), pal$texte_sains) |
+   courbe("sp", pal$sp, "Spécificité selon le seuil", a0$sp))
+```
+
+Les statisticiens appellent ces courbes des **distributions cumulées** : elles cumulent, d'un côté du seuil, les personnes d'un groupe. Leur forme s'explique directement par l'histogramme :
+
+- la courbe de sensibilité **descend vite** là où beaucoup de malades ont leur score, car chaque petit déplacement du seuil fait alors basculer de nombreux malades du côté négatif ;
+- la courbe de spécificité **monte vite** là où beaucoup de non-malades ont leur score ;
+- là où un groupe est peu représenté, sa courbe est presque plate.
+
+::: {.callout-note title="À faire dans l'application"}
+Placez le seuil à 0,70 et comparez l'histogramme du haut (comme à la @fig-ch1-seuil-07 du chapitre 1) avec l'onglet *Sensibilité et spécificité*. À droite de 0,70, il reste surtout des barres orange foncé : la plupart des non-malades sont passés à gauche, d'où une spécificité de 98,2 %. Mais une bonne partie des malades aussi : la sensibilité n'est plus que de 65,8 %. Ce sont les deux points de la @fig-cumul.
+:::
+
+## Le taux de change entre sensibilité et spécificité {#sec-taux-change}
+
+Puisque déplacer le seuil échange de la sensibilité contre de la spécificité, il est naturel de se demander à quel taux se fait l'échange. La section *Le seuil actuel* de l'interprétation donne la réponse pour un déplacement de 0,05 (@fig-sesp-seuil-actuel). Au seuil 0,50, elle indique qu'en montant le seuil à 0,55, la sensibilité passerait de 88,5 % à 85,6 % (une perte de 2,9 points) et la spécificité de 89,0 % à 92,5 % (un gain de 3,5 points). Un « point », ici, est un point de pourcentage : passer de 88,5 % à 85,6 %, c'est perdre 2,9 points.
+
+![La section *Le seuil actuel* de l'onglet *Sensibilité et spécificité*, ouverte au seuil 0,50. Les valeurs en orange changent avec le curseur.](images/fig-sesp-seuil-actuel.png){#fig-sesp-seuil-actuel fig-alt="Panneau d'interprétation. La section Le seuil actuel (0,50) est ouverte : au seuil 0,50, sensibilité 88,5 % et spécificité 89,0 % ; en montant le seuil à 0,55, la sensibilité passerait à 85,6 % (moins 2,9 points) et la spécificité à 92,5 % (plus 3,5 points). Les autres sections sont fermées."}
+
+Ce taux de change n'est pas constant. Le @tbl-taux-change le montre en déplaçant le seuil par pas de 0,10 à quatre endroits de l'échelle.
+
+```{r}
+#| label: tbl-taux-change
+#| tbl-cap: "Ce que coûte et ce que rapporte un pas de 0,10 vers la droite, selon l'endroit où l'on se trouve (scénario *Excellent*). La dernière colonne divise le gain de spécificité par la perte de sensibilité."
+pas <- function(a) {
+  u <- tx[abs(tx$seuil - a) < 1e-9, ]; w <- tx[abs(tx$seuil - a - 0.1) < 1e-9, ]
+  perte <- 100 * (u$se - w$se); gain <- 100 * (w$sp - u$sp)
+  tibble(`Déplacement du seuil` = paste(fr(a), "→", fr(a + 0.1)),
+         `Sensibilité` = paste(fr_pct(u$se), "→", fr_pct(w$se)),
+         `Spécificité` = paste(fr_pct(u$sp), "→", fr_pct(w$sp)),
+         `Points de Sp gagnés par point de Se perdu` = fr(gain / perte, if (gain / perte < 1) 2 else 1))
+}
+knitr::kable(bind_rows(lapply(c(0.2, 0.4, 0.6, 0.8), pas)), align = "cccc")
+```
+
+Près de 0,20, relever le seuil fait gagner près de 10 points de spécificité pour chaque point de sensibilité perdu, car peu de malades ont des scores aussi bas. Près de 0,80, c'est l'inverse : presque tous les non-malades sont déjà sous le seuil, et le relever encore ne fait que perdre des malades, au rythme de plus de 50 points de sensibilité perdus pour un seul point de spécificité gagné. Tout le problème du choix d'un seuil est de trouver la zone où l'échange est le plus avantageux, compte tenu de ce que coûte chaque erreur. Les chapitres 8 et 9 lui sont consacrés.
+
+## Un graphique qui ne dépend pas de la prévalence {#sec-sesp-prevalence}
+
+Déplacez le curseur *Prévalence de l'événement (%)* de 10 % à 40 % : les courbes de sensibilité et de spécificité ne bougent pas. C'est la conséquence directe de leur définition, chaque taux étant calculé dans un seul groupe. Elles peuvent se transporter vers une autre population seulement si les malades et les non-malades y ressemblent à ceux de l'étude — ce qu'une validation externe doit vérifier.
+
+En revanche, ce que vaut un résultat positif pour une personne donnée dépend beaucoup de la prévalence. C'est l'objet du chapitre suivant.
+
+::: {.callout-warning title="Erreurs fréquentes"}
+| Erreur | Pourquoi c'est faux | Correction |
+|:--|:--|:--|
+| Lire la sensibilité comme « la probabilité d'être malade quand le test est positif ». | La sensibilité part des malades ; cette probabilité part des positifs. C'est la valeur prédictive positive (@sec-valeurs-predictives). | Se demander toujours : proportion de quel groupe ? |
+| Citer « la sensibilité du test » sans seuil. | Sensibilité et spécificité changent avec le seuil. | Toujours donner le couple (sensibilité, spécificité) avec le seuil correspondant. |
+| Juger un test sur sa seule sensibilité. | Au seuil 0, la sensibilité vaut 100 % pour n'importe quel test, même inutile. | Juger le couple : une sensibilité élevée n'a de valeur que si la spécificité reste acceptable. |
+| Confondre spécificité et taux de faux positifs. | L'un est le complément de l'autre : une spécificité de 89 % correspond à 11 % de faux positifs. | Écrire explicitement $1 - \text{Sp}$ quand on parle de faux positifs. |
+:::
+
+## Exercices {#sec-ex-sesp}
+
+1. **(Calcul)** Reprenez le tableau de l'exercice 2 du chapitre 1 (170 malades et 30 non-malades déclarés positifs, sur 200 de chaque groupe). Calculez la sensibilité, la spécificité et le taux de faux positifs.
+
+2. **(App)** Dans le scénario *Excellent*, cherchez avec le curseur le seuil le plus élevé qui conserve une sensibilité d'au moins 95 %. Quelle est alors la spécificité ?
+
+3. **(App)** Passez au scénario *Moyen* et relevez la sensibilité et la spécificité aux seuils 0,30 et 0,70. Comparez avec le @tbl-se-sp-seuils : que coûte, en spécificité, le fait de garder une sensibilité élevée avec un test moins discriminant ?
+
+4. **(Réflexion)** Expliquez, sans calcul, pourquoi la courbe de sensibilité est décroissante et celle de spécificité croissante, quel que soit le test.
+
+5. **(App)** Toujours dans le scénario *Excellent*, repérez dans l'onglet *Sensibilité et spécificité* la zone de seuils où la courbe orange descend le plus vite. Retrouvez cette zone dans l'histogramme : qu'y voit-on ?
+
+## Quiz {#sec-quiz-sesp}
+
+**Question 1.** Un test a une spécificité de 92 % à un certain seuil. Son taux de faux positifs à ce seuil est :
+
+a) 92 % ;
+b) 8 % ;
+c) impossible à déterminer sans la prévalence.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Le taux de faux positifs est le complément de la spécificité : $1 - 0{,}92 = 0{,}08$. La prévalence n'intervient pas.
+:::
+
+**Question 2.** Quand on relève le seuil de décision :
+
+a) la sensibilité et la spécificité augmentent toutes les deux ;
+b) la sensibilité diminue et la spécificité augmente ;
+c) la sensibilité augmente et la spécificité diminue.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Moins de personnes sont déclarées positives : on manque plus de malades, mais on inquiète moins de non-malades.
+:::
+
+**Question 3.** On fait passer la prévalence de 10 % à 40 % dans l'application. Les courbes de sensibilité et de spécificité :
+
+a) montent toutes les deux ;
+b) ne changent pas ;
+c) se croisent à un autre seuil.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Chaque taux est calculé dans un seul groupe ; la proportion de malades dans la population n'y joue aucun rôle.
+:::
+
+**Question 4.** Dans l'onglet *Sensibilité et spécificité*, la courbe orange descend très vite entre deux seuils. Cela signifie que :
+
+a) beaucoup de malades ont des scores entre ces deux seuils ;
+b) beaucoup de non-malades ont des scores entre ces deux seuils ;
+c) le test est mauvais dans cette zone.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**a)** La pente de la courbe de sensibilité reflète la densité des scores des malades : là où ils sont nombreux, chaque déplacement du seuil en fait basculer beaucoup.
+:::

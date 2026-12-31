@@ -1,0 +1,230 @@
+# L'aire sous la courbe {#sec-auc}
+
+```{r}
+#| label: setup-ch05
+#| include: false
+#| cache: false
+source("../_common.R")
+library(patchwork)
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous serez en mesure de :
+
+- définir l'aire sous la courbe ROC (AUC) et situer ses valeurs extrêmes ;
+- interpréter l'AUC comme une probabilité portant sur des paires de personnes ;
+- calculer l'AUC à la main sur un petit exemple ;
+- situer une AUC par rapport aux repères usuels ;
+- expliquer ce que l'AUC ne dit pas, et pourquoi deux tests de même AUC peuvent ne pas se valoir.
+:::
+
+::: {.callout-important title="Idée centrale"}
+L'aire sous la courbe ROC résume tout le pouvoir discriminant d'un test en un seul nombre, compris entre 0,5 (le hasard) et 1 (la perfection). Elle a une lecture remarquablement simple : c'est la probabilité qu'un malade tiré au hasard obtienne un score plus élevé qu'un non-malade tiré au hasard. Mais ce résumé ignore le seuil, la prévalence et les coûts : il juge le test, pas la décision.
+:::
+
+## Une aire entre 0,5 et 1 {#sec-aire}
+
+L'**AUC**, de l'anglais *Area Under the Curve*, est l'aire comprise entre la courbe ROC et l'axe horizontal. Comme le graphique est un carré de côté 1, elle varie entre 0 et 1 :
+
+- un **test parfait** monte directement au coin (0, 1) : son aire vaut 1 ;
+- un **test au hasard** suit la diagonale : son aire vaut 0,5, la moitié du carré ;
+- un test réel se situe entre les deux.
+
+Dans l'application, l'AUC est affichée en bas à droite de la courbe ROC, avec son intervalle de confiance (nous verrons au @sec-incertitude d'où il vient). Le @tbl-auc-scenarios donne sa valeur pour chacun des quatre scénarios, avec 1 000 personnes par groupe.
+
+| Scénario | AUC |
+|:--|:--:|
+| *Aucun (hasard)* | 0,508 |
+| *Faible* | 0,672 |
+| *Moyen* | 0,805 |
+| *Excellent* | 0,955 |
+
+: AUC des quatre scénarios de l'application (1 000 personnes par groupe). {#tbl-auc-scenarios}
+
+Le scénario *Aucun (hasard)* donne 0,508 et non exactement 0,5 : les deux groupes ont beau provenir de la même distribution, l'échantillon introduit de petites différences. Le chapitre suivant mesure cette part de hasard.
+
+## Une probabilité sur des paires {#sec-auc-probabilite}
+
+L'AUC a une interprétation qui ne fait intervenir ni courbe ni intégrale [@hanley1982]. Tirons au hasard un malade et un non-malade, et comparons leurs scores. L'AUC est la **probabilité que le malade obtienne le score le plus élevé**, les ex æquo comptant pour moitié :
+
+$$
+\text{AUC} = P(S_1 > S_0) + \tfrac{1}{2}P(S_1 = S_0).
+$$
+
+Avec une AUC de 0,955, si l'on répète l'expérience sur 1 000 paires, le test classe correctement environ 955 d'entre elles. Un test au hasard ne ferait pas mieux qu'un tirage à pile ou face, soit 500 paires sur 1 000. La section *L'AUC : ce qu'elle signifie* de l'interprétation donne cette lecture pour le scénario affiché (@fig-auc-section).
+
+![La section *L'AUC : ce qu'elle signifie* de l'onglet *Courbe ROC*, scénario *Excellent*. Elle traduit l'AUC en probabilité, la situe par rapport aux repères usuels et donne son intervalle de confiance.](images/fig-auc-section.png){#fig-auc-section fig-alt="Panneau d'interprétation de l'onglet Courbe ROC, section L'AUC : ce qu'elle signifie ouverte. Le texte indique que l'aire vaut 0,955, que le test attribue un score plus élevé au malade dans 95,5 % des paires, que la discrimination est exceptionnelle, et que l'intervalle de confiance à 95 % va de 0,946 à 0,962."}
+
+### Pourquoi l'aire est une probabilité
+
+Le lien entre l'aire et les paires se voit bien sur un petit échantillon. Avec $n_1$ malades et $n_0$ non-malades, la courbe empirique monte de $1/n_1$ à chaque malade et avance de $1/n_0$ à chaque non-malade. Le carré se découpe alors en une grille de $n_1 \times n_0$ petites cases, une par paire (malade, non-malade). En balayant les seuils du plus élevé au plus bas, une case se retrouve sous la courbe exactement quand le malade de la paire a été rencontré avant le non-malade, c'est-à-dire quand son score est plus élevé. L'aire sous la courbe est donc la proportion de paires correctement ordonnées. L'exemple suivant le montre case par case.
+
+### Un calcul à la main
+
+Considérons trois malades, de scores 0,9, 0,7 et 0,4, et deux non-malades, de scores 0,6 et 0,3. Il y a $3 \times 2 = 6$ paires (@tbl-auc-paires).
+
+| | Non-malade 0,6 | Non-malade 0,3 |
+|:--|:--:|:--:|
+| **Malade 0,9** | correcte | correcte |
+| **Malade 0,7** | correcte | correcte |
+| **Malade 0,4** | incorrecte | correcte |
+
+: Les six paires (malade, non-malade) d'un petit exemple. {#tbl-auc-paires}
+
+Cinq paires sur six sont correctement ordonnées : l'AUC vaut $5/6 \approx 0{,}833$. La @fig-auc-paires trace la courbe ROC de ces cinq personnes et montre que son aire est bien faite de ces cinq cases.
+
+```{r}
+#| label: fig-auc-paires
+#| fig-cap: "L'aire sous la courbe compte les paires bien ordonnées. On classe les cinq scores du plus élevé au plus bas (0,9 M ; 0,7 M ; 0,6 N ; 0,4 M ; 0,3 N) : la courbe monte d'un tiers à chaque malade (M) et avance d'une moitié à chaque non-malade (N). Le carré se découpe en 3 × 2 = 6 cases, une par paire. Les cinq cases orangées, sous la courbe, sont les paires où le malade a le score le plus élevé ; la case blanche est la seule paire mal ordonnée. Aire = 5/6."
+#| fig-alt: "Carré de côté 1 découpé en 3 rangées et 2 colonnes. La courbe ROC en escalier part de (0 ; 0), monte jusqu'à 2/3, avance jusqu'à 1/2, monte jusqu'à 1 puis avance jusqu'à 1. Les cinq cases sous la courbe sont orangées et portent les comparaisons 0,9 > 0,6, 0,7 > 0,6, 0,9 > 0,3, 0,7 > 0,3 et 0,4 > 0,3. La case en haut à gauche, au-dessus de la courbe, est blanche et porte 0,4 < 0,6."
+#| fig-width: 5.4
+#| fig-height: 5.2
+#| out-width: 65%
+malades <- c(0.9, 0.7, 0.4); sains <- c(0.6, 0.3)
+cases <- expand.grid(i = 1:3, j = 1:2) %>%
+  mutate(m = malades[i], s = sains[j], ok = m > s,
+         xmin = (j - 1) / 2, xmax = j / 2, ymin = (i - 1) / 3, ymax = i / 3,
+         texte = paste0("Malade ", fr(m, 1), "\n", ifelse(ok, ">", "<"), " non-malade ", fr(s, 1),
+                        "\n", ifelse(ok, "bien ordonnée", "mal ordonnée")))
+chemin <- tibble(x = c(0, 0, 0, 0.5, 0.5, 1), y = c(0, 1/3, 2/3, 2/3, 1, 1))
+ggplot(cases) +
+  geom_rect(aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax, fill = ok),
+            colour = "grey60", linewidth = 0.4) +
+  geom_text(aes((xmin + xmax) / 2, (ymin + ymax) / 2, label = texte), size = 3.2, lineheight = 0.95) +
+  geom_path(data = chemin, aes(x, y), linewidth = 1.4) +
+  geom_point(data = chemin, aes(x, y), size = 2) +
+  scale_fill_manual(values = c(`TRUE` = "#F9D3BA", `FALSE` = "white"), guide = "none") +
+  scale_x_continuous(breaks = c(0, 0.5, 1), labels = c("0", "1/2", "1"), expand = c(0.02, 0)) +
+  scale_y_continuous(breaks = c(0, 1/3, 2/3, 1), labels = c("0", "1/3", "2/3", "1"), expand = c(0.02, 0)) +
+  coord_equal() +
+  labs(x = "Taux de faux positifs (pas de 1/2 par non-malade)",
+       y = "Sensibilité (pas de 1/3 par malade)")
+```
+
+Quand deux scores sont exactement égaux, la paire compte pour moitié. Ce calcul est celui de la statistique de Mann-Whitney ; c'est aussi celui qu'utilise l'application pour estimer l'incertitude de l'AUC au @sec-incertitude.
+
+## Des repères pour juger une AUC {#sec-reperes-auc}
+
+Faute d'autre information, on utilise souvent les repères proposés par Hosmer, Lemeshow et Sturdivant [-@hosmer2013] :
+
+| AUC | Discrimination |
+|:--:|:--|
+| 0,5 | nulle |
+| de 0,7 à 0,8 | acceptable |
+| de 0,8 à 0,9 | excellente |
+| 0,9 et plus | exceptionnelle |
+
+: Repères usuels pour l'AUC. {#tbl-reperes-auc}
+
+Selon ces repères, le scénario *Excellent* (0,955) discrimine de façon exceptionnelle, le scénario *Moyen* (0,805) de façon excellente, et le scénario *Faible* (0,672) reste sous le seuil de l'acceptable (@fig-roc-faible). Ces catégories sont des conventions, pas des lois : une AUC de 0,75 peut être précieuse pour une maladie sans autre moyen de dépistage, et décevante pour une maladie que l'on sait déjà bien détecter.
+
+![La courbe ROC du scénario *Faible* (AUC = 0,672).](images/fig-roc-faible.png){#fig-roc-faible fig-alt="Courbe ROC du scénario Faible : elle reste assez proche de la diagonale, avec un léger bombement. Au seuil 0,50, le point orange est bas et à gauche. AUC = 0,672."}
+
+## Ce que l'AUC ne dit pas {#sec-limites-auc}
+
+L'AUC résume la courbe entière. Ce qui fait son intérêt fait aussi ses limites.
+
+**Elle ne choisit pas de seuil.** L'AUC est la même quel que soit le seuil retenu ; elle dit si le test sépare bien les groupes, pas où couper. Déplacez le seuil : l'AUC affichée ne bouge pas.
+
+**Elle ignore la prévalence et les coûts.** Avec une AUC de 0,955 et une prévalence de 10 %, plus de la moitié des positifs au seuil 0,50 sont de fausses alarmes (@sec-valeurs-predictives). L'AUC ne le laisse pas deviner.
+
+**Elle pèse toutes les régions de la courbe de la même façon.** Une partie de l'aire provient de zones où le taux de faux positifs dépasse 50 %, que personne n'utiliserait en pratique. Deux tests de même AUC peuvent avoir des courbes qui se croisent : l'un monte plus vite au début, l'autre rattrape plus tard (@fig-meme-auc). Pour un test de confirmation, où les faux positifs doivent rester rares, c'est la montée initiale qui compte. La section *L'AUC : ce qu'elle signifie* rappelle ce point.
+
+```{r}
+#| label: fig-meme-auc
+#| fig-cap: "Deux tests fictifs de même AUC (0,85) dont les courbes se croisent. Avec 5 % de faux positifs, le test A détecte 70 % des malades et le test B seulement 40 %. Au-delà d'environ 28 % de faux positifs, c'est B qui détecte le plus. L'AUC, identique, ne dit pas lequel choisir : cela dépend de la zone où l'on compte utiliser le test."
+#| fig-alt: "Deux courbes ROC lisses dans le même carré. La courbe A, orange, monte très vite au début puis s'aplatit. La courbe B, bleue, monte plus lentement puis passe au-dessus de A à partir d'environ 28 % de faux positifs. Un trait vertical à 5 % de faux positifs marque 70 % pour A et 40 % pour B. Les deux aires valent 0,85."
+#| fig-width: 5.6
+#| fig-height: 5
+#| out-width: 70%
+binormale <- function(x, a, b) pnorm(a + b * qnorm(x))
+z85 <- qnorm(0.85); q05 <- qnorm(0.05)
+cherche_b <- function(cible) uniroot(function(b) z85 * sqrt(1 + b^2) + b * q05 - qnorm(cible), c(0.05, 3))$root
+bA <- cherche_b(0.70); bB <- cherche_b(0.40)
+aA <- z85 * sqrt(1 + bA^2); aB <- z85 * sqrt(1 + bB^2)
+x <- c(0, seq(0.0005, 0.9995, length.out = 600), 1)
+# pmax(…, x) : le modèle binormal fait légèrement plonger A sous la diagonale
+# tout près du coin (1 ; 1) ; cet artefact, sans intérêt ici, est effacé.
+deux <- bind_rows(tibble(x = x, y = pmax(binormale(x, aA, bA), x), test = "Test A"),
+                  tibble(x = x, y = binormale(x, aB, bB), test = "Test B"))
+croise <- uniroot(function(u) binormale(u, aA, bA) - binormale(u, aB, bB), c(0.06, 0.99))$root
+ggplot(deux, aes(x, y, colour = test)) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dotted", colour = "grey50") +
+  geom_vline(xintercept = 0.05, linetype = "dashed", colour = "grey40") +
+  geom_line(linewidth = 1.1) +
+  annotate("point", x = 0.05, y = c(0.70, 0.40), colour = c(pal$se, pal$sp), size = 2.8) +
+  annotate("label", x = 0.065, y = c(0.70, 0.40), label = c("A : 70 %", "B : 40 %"), hjust = 0,
+           colour = c(pal$se, pal$sp), label.size = 0, fill = "white", size = 3.4, fontface = "bold") +
+  annotate("label", x = croise + 0.03, y = binormale(croise, aA, bA) - 0.07, hjust = 0, size = 3.2,
+           label.size = 0, fill = "white",
+           label = paste0("les courbes se croisent\nvers ", fr_pct(croise, 0), " de faux positifs")) +
+  scale_colour_manual(values = c("Test A" = pal$se, "Test B" = pal$sp), name = NULL) +
+  coord_equal(xlim = c(0, 1), ylim = c(0, 1)) +
+  scale_x_continuous(labels = axe_virgule) + scale_y_continuous(labels = axe_virgule) +
+  labs(x = "Taux de faux positifs (1 − Sp)", y = "Sensibilité")
+```
+
+**Une AUC inférieure à 0,5** signale un test qui classe à l'envers : les malades ont plutôt des scores plus bas. Il suffit alors d'inverser la règle de décision pour obtenir une AUC supérieure à 0,5.
+
+::: {.callout-warning title="Erreurs fréquentes"}
+| Erreur | Pourquoi c'est faux | Correction |
+|:--|:--|:--|
+| Lire une AUC de 0,90 comme « le test se trompe une fois sur dix ». | L'AUC porte sur des paires (malade, non-malade), pas sur des personnes. | Dire : dans 90 % des paires, le malade a le score le plus élevé. |
+| Croire qu'une AUC élevée garantit une bonne VPP. | L'AUC ignore la prévalence. | Calculer la VPP à la prévalence de la population visée. |
+| Comparer deux tests sur leur seule AUC. | Deux courbes de même aire peuvent différer là où cela compte. | Comparer aussi les courbes dans la zone de faux positifs acceptables. |
+| Prendre les repères de Hosmer et Lemeshow pour des seuils absolus. | Ce sont des conventions ; la valeur d'un test dépend du contexte. | Situer l'AUC par rapport aux tests déjà disponibles. |
+:::
+
+## Exercices {#sec-ex-auc}
+
+1. **(App)** Pour chacun des quatre scénarios, relevez l'AUC et classez-la selon le @tbl-reperes-auc. Retrouvez les valeurs du @tbl-auc-scenarios.
+
+2. **(Calcul)** Quatre malades ont des scores de 0,8, 0,6, 0,5 et 0,2 ; trois non-malades ont des scores de 0,7, 0,5 et 0,1. Calculez l'AUC en comptant les paires, sans oublier la règle des ex aequo.
+
+3. **(App)** Avec le scénario *Excellent*, modifiez successivement le seuil, la prévalence et le ratio de coûts. L'AUC change-t-elle ? Expliquez.
+
+4. **(Réflexion)** Deux tests ont la même AUC de 0,85 (@fig-meme-auc). Le test A atteint 70 % de sensibilité avec 5 % de faux positifs ; le test B n'atteint que 40 % de sensibilité avec 5 % de faux positifs, mais dépasse A au-delà d'environ 28 % de faux positifs. Lequel choisiriez-vous comme test de confirmation avant un traitement lourd ? Et comme premier filtre de dépistage ?
+
+5. **(Calcul)** Un test a une AUC de 0,30. Que vaudrait l'AUC si l'on inversait la règle de décision (positif si le score est **inférieur** au seuil) ?
+
+## Quiz {#sec-quiz-auc}
+
+**Question 1.** Une AUC de 0,80 signifie que :
+
+a) le test classe correctement 80 % des personnes ;
+b) dans 80 % des paires (malade, non-malade), le malade a le score le plus élevé ;
+c) la sensibilité vaut 80 % au meilleur seuil.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** L'AUC est une probabilité sur des paires. Elle ne correspond ni au taux de bonnes classifications ni à une sensibilité particulière.
+:::
+
+**Question 2.** On relève le seuil de décision. L'AUC :
+
+a) augmente ;
+b) diminue ;
+c) ne change pas.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**c)** L'AUC résume la courbe pour tous les seuils à la fois ; le choix d'un seuil n'a aucune influence sur elle.
+:::
+
+**Question 3.** L'AUC d'un test sans pouvoir discriminant vaut :
+
+a) 0 ;
+b) 0,5 ;
+c) 1.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** Sa courbe suit la diagonale, qui délimite la moitié du carré. Un tel test ordonne correctement une paire sur deux, comme le hasard.
+:::
+
+**Question 4.** Pourquoi deux tests de même AUC peuvent-ils ne pas se valoir pour un usage donné ?
+
+a) Parce que l'AUC dépend de la prévalence.
+b) Parce que leurs courbes peuvent différer dans la zone de faux positifs qui intéresse l'utilisateur.
+c) Parce que l'AUC n'est définie qu'au seuil 0,5.
+
+::: {.callout-note collapse="true" title="Réponse"}
+**b)** L'AUC additionne toutes les régions de la courbe ; deux courbes qui se croisent peuvent avoir la même aire tout en étant très différentes là où l'on compte les utiliser.
+:::
